@@ -116,10 +116,6 @@ export default function LoginScreen() {
               Welcome Back!
             </Text>
 
-            <Text style={styles.description}>
-              Sign in to revisit your memories.
-            </Text>
-
             <Text style={styles.label}>
               EMAIL ADDRESS
             </Text>
@@ -252,12 +248,13 @@ const styles = StyleSheet.create({
     marginVertical: 26,
   },
 
-  welcome: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#50382B',
-    textAlign: 'center',
-  },
+welcome: {
+  fontSize: 24,
+  fontWeight: '700',
+  color: '#50382B',
+  textAlign: 'center',
+  marginBottom: 20,
+},
 
   description: {
     fontSize: 14,
@@ -284,7 +281,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     color: '#3D3028',
     fontSize: 15,
-    marginBottom: 22,
+    marginBottom: 18,
   },
 
   passwordContainer: {

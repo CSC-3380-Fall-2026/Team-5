@@ -286,36 +286,47 @@ export default function DMScreen({ navigation }: any) {
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.topbar}>
-          <TouchableOpacity
-            onPress={back}
-            accessibilityLabel={selected ? 'Back to inbox' : 'Back to home'}
-            style={styles.back}
-          >
-            <Text style={styles.backText}>‹</Text>
-          </TouchableOpacity>
-          <View style={styles.heading}>
-            <Text style={styles.eyebrow}>TIME CAPSULE</Text>
-            <Text numberOfLines={1} style={styles.title}>
-              {selected ? selected.name : 'Messages'}
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={refresh}
-            disabled={refreshing}
-            accessibilityLabel="Refresh messages"
-            style={styles.refresh}
-          >
-            {refreshing ? (
-              <ActivityIndicator color="#735641" />
-            ) : (
-              <Text style={styles.refreshText}>↻</Text>
-            )}
-          </TouchableOpacity>
-        </View>
+
+
+      
+{/* Messages header */}
+<View style={styles.topbar}>
+  {/* Back button matching the other screens */}
+  <TouchableOpacity
+    onPress={back}
+    accessibilityLabel={selected ? 'Back to inbox' : 'Back to home'}
+    style={styles.back}
+  >
+    <Text style={styles.backText}>← Back</Text>
+  </TouchableOpacity>
+
+  {/* Messages title and refresh button */}
+  <View style={styles.titleRow}>
+    {/* Show Messages or the selected conversation name */}
+    <View style={styles.heading}>
+      <Text numberOfLines={1} style={styles.title}>
+        {selected ? selected.name : 'Messages'}
+      </Text>
+    </View>
+
+    {/* Refresh the inbox or selected conversation */}
+    <TouchableOpacity
+      onPress={refresh}
+      disabled={refreshing}
+      accessibilityLabel="Refresh messages"
+      style={styles.refresh}
+    >
+      {refreshing ? (
+        <ActivityIndicator color="#735641" />
+      ) : (
+        <Text style={styles.refreshText}>↻</Text>
+      )}
+    </TouchableOpacity>
+  </View>
+</View>
+
         {!selected && (
           <>
-            <Text style={styles.subtitle}>A little hello goes a long way.</Text>
             <View style={styles.searchBox}>
               <TextInput
                 value={query}
@@ -497,23 +508,35 @@ export default function DMScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#E8D8BE' },
   container: { flex: 1 },
-  topbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 18,
-  },
-  back: { width: 36, height: 44, justifyContent: 'center' },
-  backText: { fontSize: 38, color: '#735641' },
-  heading: { flex: 1 },
-  eyebrow: {
-    fontSize: 10,
-    letterSpacing: 2,
-    fontWeight: '700',
-    color: '#806A58',
-    marginBottom: 3,
-  },
+topbar: {
+  paddingHorizontal: 20,
+  paddingTop: 12,
+  paddingBottom: 18,
+},
+
+back: {
+  alignSelf: 'flex-start',
+  marginTop: 8,
+  marginBottom: 18,
+},
+
+backText: {
+  color: '#735641',
+  fontSize: 16,
+  fontWeight: '700',
+},
+
+titleRow: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+},
+
+heading: {
+  flex: 1,
+},
+
+
   title: { fontSize: 27, fontWeight: '800', color: '#50382B' },
   refresh: { padding: 10 },
   refreshText: { fontSize: 26, color: '#735641' },

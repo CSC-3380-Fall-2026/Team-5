@@ -6,7 +6,6 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -14,7 +13,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { API_BASE_URL } from '../services/api';
 import {
   getAuthToken,
-  clearAuthToken,
 } from '../services/authStorage';
 
 // Defines the profile information returned by the backend
@@ -101,24 +99,6 @@ function ProfileScreen({ navigation }: any) {
     .map(part => part.charAt(0).toUpperCase())
     .join('');
 
-  // Logs the user out and returns them to the login screen
-  async function handleLogout() {
-    try {
-      await clearAuthToken();
-
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'Login' }],
-      });
-    } catch (error) {
-      console.error('Logout error:', error);
-
-      Alert.alert(
-        'Error',
-        'Unable to log out. Please try again.',
-      );
-    }
-  }
 
   // Controls what is displayed while loading or after loading
   function renderProfileContent() {
@@ -221,12 +201,6 @@ function ProfileScreen({ navigation }: any) {
               <Text style={styles.secondaryButtonText}>SETTINGS</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.logoutButton}
-              onPress={handleLogout}
-            >
-              <Text style={styles.logoutButtonText}>LOG OUT</Text>
-            </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
@@ -364,7 +338,7 @@ secondaryButtonText: {
   letterSpacing: 1,
 },
 
-logoutButton: {
+Button: {
   backgroundColor: '#735641',
   height: 54,
   borderRadius: 8,
@@ -372,12 +346,6 @@ logoutButton: {
   alignItems: 'center',
 },
 
-logoutButtonText: {
-  color: '#FFFFFF',
-  fontSize: 15,
-  fontWeight: '800',
-  letterSpacing: 1,
-},
 backButton: {
   alignSelf: 'flex-start',
   marginTop: 8,

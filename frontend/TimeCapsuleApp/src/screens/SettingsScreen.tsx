@@ -7,7 +7,8 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
-  Alert,
+  Modal as ReactNativeModal,
+
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -17,8 +18,13 @@ import {
   getProfile,
   updateProfile,
 } from '../services/api';
+// Reusable popup that matches the Time Capsule theme
+import Modal from '../components/Modal';
 
 function SettingsScreen({ navigation }: any) {
+  const [successVisible, setSuccessVisible] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
+  const [logoutVisible, setLogoutVisible] = useState(false);
   const [name, setName] = useState('');
   const [bio, setBio] = useState('');
   const [profileLoading, setProfileLoading] = useState(true);
@@ -52,8 +58,9 @@ function SettingsScreen({ navigation }: any) {
     setProfileSaving(true);
     try {
       await updateProfile(name.trim(), bio.trim());
-      Alert.alert('Success', 'Your profile was updated.');
-    } catch (error: any) {
+    // Show the themed success popup after saving the profile
+    setSuccessMessage('Your profile was updated.');
+    setSuccessVisible(true);    } catch (error: any) {
       setProfileError(error.message || 'Unable to update profile.');
     } finally {
       setProfileSaving(false);
@@ -91,8 +98,9 @@ function SettingsScreen({ navigation }: any) {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      Alert.alert('Success', 'Your password was updated.');
-    } catch (error: any) {
+      // Show the themed success popup after changing the password
+      setSuccessMessage('Your password was updated.');
+      setSuccessVisible(true);    } catch (error: any) {
       setPasswordError(error.message || 'Unable to change password.');
     } finally {
       setPasswordSaving(false);
@@ -114,26 +122,28 @@ function SettingsScreen({ navigation }: any) {
       await updateEmail(newEmail.trim(), emailPassword);
       setNewEmail('');
       setEmailPassword('');
-      Alert.alert('Success', 'Your email was updated.');
-    } catch (error: any) {
+      // Show the themed success popup after updating the email
+      setSuccessMessage('Your email was updated.');
+      setSuccessVisible(true);    } catch (error: any) {
       setEmailError(error.message || 'Unable to update email.');
     } finally {
       setEmailSaving(false);
     }
   };
 
-  const handleLogout = async () => {
-    await logoutUser();
-    // CHECK: use the same route name your Profile screen navigates to
-    navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
-  };
+// Logs the user out and returns to the login screen
+const handleLogout = async () => {
+  await logoutUser();
+  navigation.reset({
+    index: 0,
+    routes: [{ name: 'Login' }],
+  });
+};
 
-  const confirmLogout = () => {
-    Alert.alert('Log out', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log Out', style: 'destructive', onPress: handleLogout },
-    ]);
-  };
+// Opens the themed logout confirmation popup
+const confirmLogout = () => {
+  setLogoutVisible(true);
+};
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -270,6 +280,65 @@ function SettingsScreen({ navigation }: any) {
           <Text style={styles.logoutText}>LOG OUT</Text>
         </TouchableOpacity>
       </ScrollView>
+
+    {/* Themed success popup  */}
+    <Modal
+      visible={successVisible}
+      title="Success!"
+      onClose={() => setSuccessVisible(false)}
+    >
+      <Text style={styles.successMessage}>
+        {successMessage}
+      </Text>
+    </Modal>
+
+{/* Themed confirmation popup shown before logging out */}
+<ReactNativeModal
+  visible={logoutVisible}
+  transparent={true}
+  animationType="fade"
+  onRequestClose={() => setLogoutVisible(false)}
+>
+  <View style={styles.logoutOverlay}>
+
+    <View style={styles.logoutModal}>
+
+      <Text style={styles.logoutModalTitle}>
+        Log Out?
+      </Text>
+
+      <Text style={styles.logoutModalMessage}>
+        Are you sure you want to log out?
+      </Text>
+
+      {/* Cancel button: closes the popup without logging out */}
+      <TouchableOpacity
+        style={styles.cancelButton}
+        onPress={() => setLogoutVisible(false)}
+      >
+        <Text style={styles.cancelButtonText}>
+          CANCEL
+        </Text>
+      </TouchableOpacity>
+
+{/* Confirm button: logs the user out */}
+<TouchableOpacity
+  style={styles.confirmLogoutButton}
+  onPress={async () => {
+    // Close the popup and log out
+    setLogoutVisible(false);
+    await handleLogout();
+  }}
+>
+  <Text style={styles.confirmLogoutText}>
+    LOG OUT
+  </Text>
+</TouchableOpacity>
+    </View>
+  </View>
+</ReactNativeModal>
+
+
     </SafeAreaView>
   );
 }
@@ -367,6 +436,80 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     marginBottom: 10,
   },
+successMessage: {
+  color: '#806A58',
+  fontSize: 15,
+  lineHeight: 22,
+},
+
+// Dark overlay behind the logout confirmation popup
+logoutOverlay: {
+  flex: 1,
+  justifyContent: 'center',
+  alignItems: 'center',
+  backgroundColor: 'rgba(61, 48, 40, 0.45)',
+  padding: 24,
+},
+
+// Cream popup container matching the app theme
+logoutModal: {
+  width: '100%',
+  maxWidth: 360,
+  backgroundColor: '#F8F0E3',
+  borderRadius: 16,
+  borderWidth: 1,
+  borderColor: '#BFA88D',
+  padding: 24,
+},
+
+// Heading displayed at the top of the popup
+logoutModalTitle: {
+  fontSize: 22,
+  fontWeight: '800',
+  color: '#50382B',
+  marginBottom: 12,
+},
+
+// Confirmation message
+logoutModalMessage: {
+  fontSize: 15,
+  color: '#806A58',
+  lineHeight: 22,
+  marginBottom: 24,
+},
+
+// Light-colored button for canceling logout
+cancelButton: {
+  borderWidth: 1,
+  borderColor: '#BFA88D',
+  borderRadius: 8,
+  paddingVertical: 13,
+  alignItems: 'center',
+  marginBottom: 10,
+},
+
+cancelButtonText: {
+  color: '#735641',
+  fontSize: 14,
+  fontWeight: '700',
+  letterSpacing: 1,
+},
+
+// Brown button for confirming logout
+confirmLogoutButton: {
+  backgroundColor: '#735641',
+  borderRadius: 8,
+  paddingVertical: 13,
+  alignItems: 'center',
+},
+
+confirmLogoutText: {
+  color: '#FFFFFF',
+  fontSize: 14,
+  fontWeight: '800',
+  letterSpacing: 1,
+},
+
 });
 
 export default SettingsScreen;

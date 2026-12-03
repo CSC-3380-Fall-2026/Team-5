@@ -179,9 +179,6 @@ export default function FriendsListScreen({ navigation }: any) {
           {item.name}
         </Text>
 
-        <Text style={styles.personBio} numberOfLines={1}>
-          {item.bio?.trim() || 'A new face in Time Capsule'}
-        </Text>
       </View>
 
       {/* Request state comes from MySQL, so it survives refreshes and app restarts. */}
@@ -253,89 +250,71 @@ export default function FriendsListScreen({ navigation }: any) {
             </Text>
           </TouchableOpacity>
             <View style={styles.header}>
-              <Text style={styles.brand}>
-                TIME CAPSULE
-              </Text>
-
-              <Text style={styles.title}>
-                Your Circle
-              </Text>
+          <Text style={styles.title}>
+            Friends
+          </Text>
 
               <Text style={styles.subtitle}>
                 Good memories are better together.
               </Text>
             </View>
 
-            <View style={styles.heroCard}>
-              <View style={styles.heroTextArea}>
-                <Text style={styles.heroEyebrow}>
-                  THE PEOPLE BEHIND THE MEMORIES
-                </Text>
 
-                <Text style={styles.heroTitle}>
-                  Keep your people close.
-                </Text>
+{/* My Friends card - displays accepted friendships */}
+<View style={styles.myFriendsCard}>
 
-                <Text style={styles.heroDescription}>
-                  Discover familiar faces and new connections
-                  to share your favorite moments with.
+  <View style={styles.sectionHeading}>
+    <Text style={styles.sectionTitle}>My Friends</Text>
+
+    <Text style={styles.sectionMeta}>
+      {people.filter(person => person.relationship === 'friends').length} friends
+    </Text>
+  </View>
+
+  {/* loading */}
+  {loading && (
+    <ActivityIndicator
+      color={COLORS.lavender}
+      style={styles.loadingIndicator}
+    />
+  )}
+
+  {/* Display accepted friends */}
+  {!loading && people.some(person => person.relationship === 'friends') && (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.circleScroll}
+    >
+      {people
+        .filter(person => person.relationship === 'friends')
+        .map(person => (
+          <View key={person.id} style={styles.circlePerson}>
+            <View style={styles.circleAvatarBorder}>
+              <View style={styles.circleAvatar}>
+                <Text style={styles.circleInitials}>
+                  {getInitials(person.name)}
                 </Text>
               </View>
-
-              <Text style={styles.heroDecoration}>
-                ✦
-              </Text>
             </View>
 
-            <View style={styles.sectionHeading}>
-              <Text style={styles.sectionTitle}>
-                Around the Circle
-              </Text>
-
-              <Text style={styles.sectionMeta}>
-                {people.length} people
-              </Text>
-            </View>
-
-            {loading && (
-  <ActivityIndicator
-    color={COLORS.lavender}
-    style={styles.loadingIndicator}
-  />
-)}
-
-{!loading && people.length > 0 && (
-  <ScrollView
-    horizontal
-    showsHorizontalScrollIndicator={false}
-    contentContainerStyle={styles.circleScroll}
-  >
-    {people.slice(0, 8).map(person => (
-      <View key={person.id} style={styles.circlePerson}>
-        <View style={styles.circleAvatarBorder}>
-          <View style={styles.circleAvatar}>
-            <Text style={styles.circleInitials}>
-              {getInitials(person.name)}
+            <Text style={styles.circleName} numberOfLines={1}>
+              {person.name.split(' ')[0]}
             </Text>
           </View>
-        </View>
+        ))}
+    </ScrollView>
+  )}
 
-        <Text
-          style={styles.circleName}
-          numberOfLines={1}
-        >
-          {person.name.split(' ')[0]}
-        </Text>
-      </View>
-    ))}
-  </ScrollView>
-)}
+  {/* no friends added*/}
+  {!loading && !people.some(person => person.relationship === 'friends') && (
+    <Text style={styles.emptyCircleText}>
+      No friends yet. Discover people below to get started!
+    </Text>
+  )}
 
-{!loading && people.length === 0 && (
-  <Text style={styles.emptyCircleText}>
-    People will appear here as they join.
-  </Text>
-)}
+</View>
+
             <View style={styles.directoryHeading}>
               <Text style={styles.sectionTitle}>
                 Discover People
@@ -691,10 +670,6 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
 
-  personBio: {
-    color: COLORS.muted,
-    fontSize: 12,
-  },
 
   personArrow: {
     width: 30,
@@ -764,5 +739,16 @@ backButtonText: {
   color: '#735641',
   fontSize: 16,
   fontWeight: '700',
+},
+
+// Card displaying the user's accepted friends
+myFriendsCard: {
+  backgroundColor: '#F8F0E3',
+  borderWidth: 1,
+  borderColor: '#BFA88D',
+  borderRadius: 14,
+  padding: 20,
+  marginBottom: 28,
+  elevation: 2,
 },
 });

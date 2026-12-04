@@ -8,6 +8,12 @@ const { FRIEND_REQUESTS_SCHEMA, registerFriendRoutes } = require("./friends");
 const { registerDirectMessageRoutes, DIRECT_MESSAGES_SCHEMA } = require("./directMessages");
 
 const {
+  PASSWORD_RESET_SCHEMA,
+  registerPasswordResetRoutes,
+  invalidateResetCode,
+} = require("./passwordReset");
+
+const {
   loadEnvironment,
   getDatabaseConfig,
   validateDatabaseConfig,
@@ -31,6 +37,7 @@ registerMemoryMapRoutes(app, () => pool, authenticateUser);
 registerFriendRoutes(app, () => pool, authenticateUser);
 
 registerDirectMessageRoutes(app, () => pool, authenticateUser);
+registerPasswordResetRoutes(app, () => pool);
 
 // Checks whether the backend and database are connected.
 app.get("/api/health", async (req, res) => {
@@ -326,6 +333,7 @@ app.put("/api/users/me/password", authenticateUser, async (req, res) => {
       `UPDATE app_users SET password_hash = ? WHERE id = ?`,
       [newHash, req.userId]
     );
+    await invalidateResetCode(pool, req.userId);
 
     return res.json({ message: "Password updated successfully." });
   } catch (error) {
@@ -395,6 +403,7 @@ app.put("/api/users/me/email", authenticateUser, async (req, res) => {
       `UPDATE app_users SET email = ? WHERE id = ?`,
       [cleanEmail, req.userId]
     );
+    await invalidateResetCode(pool, req.userId);
 
     return res.json({
       message: "Email updated successfully.",
@@ -879,6 +888,7 @@ async function startServer() {
   // Add persistent friend requests to existing databases without resetting their data.
   await pool.query(FRIEND_REQUESTS_SCHEMA);
   await pool.query(DIRECT_MESSAGES_SCHEMA);
+  await pool.query(PASSWORD_RESET_SCHEMA);
   await ensureMemoryLocationSchema(pool);
 
   app.listen(PORT, "0.0.0.0", () => {

@@ -99,7 +99,7 @@ export default function LoginScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-       <View style={styles.card}>
+      <View style={styles.card}>
         <Image
           source={require('../../assets/logos/time_capsule_logo.png')}
           style={styles.logo}
@@ -173,6 +173,16 @@ export default function LoginScreen() {
               <Text style={styles.loginButtonText}>
                 LOG IN
               </Text>
+            </TouchableOpacity>
+
+            {/* Forgot Password Link */}
+            <TouchableOpacity
+              style={styles.forgotPasswordRow}
+              onPress={() => navigation.navigate('ForgotPassword')}
+            >
+            <Text style={styles.forgotPasswordLink}>
+              Forgot Password?
+            </Text>
             </TouchableOpacity>
 
             {/* Sign Up Link */}
@@ -325,6 +335,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     letterSpacing: 2,
+  },
+  forgotPasswordRow: {
+    alignItems: 'center',
+    marginTop: 16,
+  },
+
+  forgotPasswordLink: {
+    color: '#735641',
+    fontSize: 13,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
   },
 
   signUpRow: {

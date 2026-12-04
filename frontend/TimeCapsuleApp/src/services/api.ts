@@ -5,7 +5,6 @@ export const API_BASE_URL =
   Platform.OS === 'android'
     ? 'http://10.0.2.2:3000'
     : 'http://localhost:3000';
-
 // Reads the saved login token from secure storage.
 // CHECK: if LoginScreen saves with a `service` option, use
 // Keychain.getGenericPassword({ service: 'same-name' }) instead.
@@ -86,5 +85,50 @@ export async function updateProfile(name: string, bio: string) {
   if (!response.ok) {
     throw new Error(data.error || 'Unable to update profile.');
   }
+  return data;
+}
+export async function requestPasswordReset(email: string) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/auth/forgot-password`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email }),
+    },
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Unable to request password reset.');
+  }
+
+  return data;
+}
+
+export async function resetPassword(
+  email: string,
+  code: string,
+  newPassword: string,
+) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/auth/reset-password`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email, code, newPassword }),
+    },
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Unable to reset password.');
+  }
+
   return data;
 }

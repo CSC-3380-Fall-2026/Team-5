@@ -8,12 +8,18 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
+  LogBox,
+
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { API_BASE_URL } from '../services/api';
 import { getAuthToken } from '../services/authStorage';
 import { MemoryLocation, validCoordinates } from '../utils/memoryMap';
 import MemoryMapView from './MemoryMapView';
+
+// Hide React Native warning notifications during development.
+LogBox.ignoreAllLogs();
+
 type Props = {
   initial: MemoryLocation | null;
   onSave: (location: MemoryLocation) => void;
@@ -95,18 +101,31 @@ export default function MemoryLocationPicker({
         )}
         {!!places.length && (
           <ScrollView style={styles.results}>
-            {places.map((p, i) => (
-              <TouchableOpacity
-                key={i}
-                onPress={() => {
-                  setPoint(p);
-                  setCenter(p);
-                  setPlaces([]);
-                }}
-              >
-                <Text style={styles.link}>{p.locationName}</Text>
-              </TouchableOpacity>
-            ))}
+{/* Display each location returned by the search - updated */}
+
+      {places.map((p, i) => (
+        <TouchableOpacity
+          key={i}
+          style={styles.locationResult}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`Select ${p.locationName}`}
+          onPress={() => {
+            setPoint(p);
+            setCenter(p);
+            setPlaces([]);
+          }}
+        >
+          <Text style={styles.locationIcon}>⌖</Text>
+
+          <Text style={styles.locationResultText} numberOfLines={2}>
+            {p.locationName}
+          </Text>
+
+          <Text style={styles.locationArrow}>›</Text>
+        </TouchableOpacity>
+      ))}
+
           </ScrollView>
         )}
         <MemoryMapView picking location={center} onLocation={setPoint} />
@@ -128,6 +147,43 @@ export default function MemoryLocationPicker({
   );
 }
 const styles = StyleSheet.create({
+
+locationResult: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  backgroundColor: '#FFF9F0',
+  borderWidth: 1,
+  borderColor: '#BFA88D',
+  borderRadius: 10,
+  paddingVertical: 14,
+  paddingHorizontal: 12,
+  marginBottom: 8,
+  minHeight: 62,
+  elevation: 2,
+},
+
+locationIcon: {
+  color: '#735641',
+  fontSize: 25,
+  fontWeight: '700',
+  marginRight: 12,
+},
+
+locationResultText: {
+  flex: 1,
+  color: '#50382B',
+  fontSize: 14,
+  fontWeight: '600',
+  lineHeight: 20,
+},
+
+locationArrow: {
+  color: '#735641',
+  fontSize: 28,
+  fontWeight: '600',
+  marginLeft: 8,
+},
+
   screen: { flex: 1, padding: 20, backgroundColor: '#E8D8BE' },
   heading: {
     fontSize: 22,
@@ -153,6 +209,8 @@ const styles = StyleSheet.create({
   },
   white: { color: '#fff', fontWeight: '700' },
   link: { color: '#735641', paddingVertical: 12 },
-  results: { maxHeight: 150 },
-  disabled: { opacity: 0.5 },
+results: {
+  maxHeight: 220,
+  marginBottom: 12,
+},  disabled: { opacity: 0.5 },
 });

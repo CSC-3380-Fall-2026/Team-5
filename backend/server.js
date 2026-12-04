@@ -879,7 +879,31 @@ async function startServer() {
   // Add persistent friend requests to existing databases without resetting their data.
   await pool.query(FRIEND_REQUESTS_SCHEMA);
   await pool.query(DIRECT_MESSAGES_SCHEMA);
+
+  // Check whether direct messages already support read tracking
+  const [readColumns] = await pool.query(
+    "SHOW COLUMNS FROM direct_messages LIKE 'read_at'"
+  );
+
+  // Only modify the table if read tracking has not been added yet
+  if (readColumns.length === 0) {
+    // Add a nullable timestamp for tracking when messages are read
+    await pool.query(`
+      ALTER TABLE direct_messages
+      ADD COLUMN read_at TIMESTAMP NULL DEFAULT NULL
+    `);
+
+    // Treat existing messages as read so old conversations
+    // do not suddenly generate notification badges
+    await pool.query(`
+      UPDATE direct_messages
+      SET read_at = created_at
+      WHERE read_at IS NULL
+    `);
+  }
+
   await ensureMemoryLocationSchema(pool);
+
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`API running on port ${PORT}`);

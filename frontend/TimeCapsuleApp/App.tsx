@@ -16,6 +16,7 @@ import SignUpScreen from './src/screens/SignUpScreen';
 import FriendsListScreen from './src/screens/FriendsListScreen';
 import CapsuleDetailsScreen from './src/screens/CapsuleDetailsScreen';
 import AddMemoryScreen from './src/screens/AddMemoryScreen';
+import NotificationsScreen from './src/screens/NotificationsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -27,6 +28,7 @@ function App() {
         <Stack.Screen name="Login" component={LoginScreen}   options={{ headerShown: false }}/>
         <Stack.Screen name="SignUp" component={SignUpScreen}options={{ headerShown: false }} />
         <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ headerShown: false }}/>
         <Stack.Screen name="Friends" component={FriendsListScreen} options={{ headerShown: false }}/>
         <Stack.Screen name="CreateCapsule" component={CreateCapsuleScreen}   options={{ headerShown: false }}/>
         <Stack.Screen name="MyCapsules" component={MyCapsulesScreen} options={{ headerShown: false }}/>

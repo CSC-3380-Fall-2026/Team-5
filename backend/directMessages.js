@@ -2,6 +2,57 @@
 const crypto = require("node:crypto");
 
 function registerDirectMessageRoutes(app, getPool, authenticateUser) {
+  // Return the total number of unread messages for the logged-in user
+  app.get('/api/dms/unread-count', authenticateUser, async (req, res) => {
+    try {
+      // Only count received messages that have not been read
+      const [rows] = await getPool().execute(
+        `SELECT COUNT(*) AS unread_count
+         FROM direct_messages
+         WHERE receiver_id = ?
+           AND read_at IS NULL`,
+        [req.userId],
+      );
+
+      // Return a number for the Home screen notification badge
+      res.json({
+        unreadCount: Number(rows[0].unread_count),
+      });
+    } catch (error) {
+      console.error('Unread DM count failed:', error);
+      res.status(500).json({
+        error: 'Unable to load unread message count.',
+      });
+    }
+  });
+
+  // STEP 3: Mark received messages as read
+  app.patch(
+    '/api/dms/:friendId/read',
+    authenticateUser,
+    requireMember,
+    async (req, res) => {
+      try {
+        // Only mark messages received by the logged-in user
+        await getPool().execute(
+          `UPDATE direct_messages
+           SET read_at = CURRENT_TIMESTAMP
+           WHERE sender_id = ?
+             AND receiver_id = ?
+             AND read_at IS NULL`,
+          [req.friendId, req.userId],
+        );
+
+        res.json({ success: true });
+      } catch (error) {
+        console.error('Mark DMs as read failed:', error);
+        res.status(500).json({
+          error: 'Unable to mark messages as read.',
+        });
+      }
+    },
+  );
+
   // Anyone can message another registered member, including non-friends.
     async function requireMember(req, res, next) {
     const friendId = req.params.friendId;

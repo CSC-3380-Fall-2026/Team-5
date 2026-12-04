@@ -99,13 +99,29 @@ export default function DMScreen({ navigation }: any) {
     setUserId(String(profile.user.id));
     setInbox(data.conversations);
   }, []);
+
+  // Load messages for the currently selected conversation
   const loadMessages = useCallback(async (id: string) => {
     const version = ++historyVersion.current;
+
+    // Get the conversation history
     const data = await request(`/api/dms/${id}`);
-    if (selectedId.current === id && version === historyVersion.current) {
+
+    // Only update the conversation if the user is still viewing it
+    if (
+      selectedId.current === id &&
+      version === historyVersion.current
+    ) {
       setMessages(data.messages);
+
+      // Mark received messages as read
+      // This updates the unread notification count in the database
+      await request(`/api/dms/${id}/read`, {
+        method: 'PATCH',
+      });
     }
   }, []);
+
 
   useEffect(() => {
     if (!focused) {

@@ -1,5 +1,5 @@
 ﻿
-import React, { useCallback } from 'react';
+import React, { useCallback, useState  } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {ScrollView,Text,StyleSheet,View,TouchableOpacity,Image,} from 'react-native';
@@ -7,10 +7,137 @@ import {MapPin,Users,MessageCircle,Clapperboard,CircleUserRound,} from 'lucide-r
 import CapsuleCard from '../components/CapsuleCard';
 import { useCapsules } from '../context/CapsuleContext';
 import DataState from '../components/DataState';
+import { getAuthToken } from '../services/authStorage';
+import { API_BASE_URL } from '../services/api';
 
 // Home screen with new updated layout and style
 function HomeScreen({ navigation }: any) {
   const { capsules, loading, error, reload } = useCapsules();
+
+
+  // Number of pending friend requests
+  const [friendRequestCount, setFriendRequestCount] = useState(0);
+  // Number of unread direct messages
+  const [unreadDMCount, setUnreadDMCount] = useState(0);
+
+    // Load incoming friend requests whenever Home is opened
+    useFocusEffect(
+      useCallback(() => {
+        let active = true;
+
+        const loadFriendRequestCount = async () => {
+          try {
+            const token = await getAuthToken();
+
+            if (!token) {
+              if (active) setFriendRequestCount(0);
+              return;
+            }
+
+            // Retrieve friendship statuses from the backend
+            const response = await fetch(
+              `${API_BASE_URL}/api/friends/users`,
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  Accept: 'application/json',
+                },
+              },
+            );
+
+            if (!response.ok) {
+              throw new Error('Unable to load friend requests.');
+            }
+
+            const data = await response.json();
+
+            // Count only requests sent to the current user
+            const count = Array.isArray(data.users)
+              ? data.users.filter(
+                  (person: { relationship: string }) =>
+                    person.relationship === 'incoming',
+                ).length
+              : 0;
+
+            // Update the badge if Home is still active
+            if (active) {
+              setFriendRequestCount(count);
+            }
+          } catch (error) {
+            if (active) {
+              setFriendRequestCount(0);
+            }
+
+            console.error('Friend request count error:', error);
+          }
+        };
+
+        void loadFriendRequestCount();
+
+        // Prevent updates after navigating away
+        return () => {
+          active = false;
+        };
+      }, []),
+    );
+
+
+  // Refresh the unread DM count whenever Home becomes active
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      const loadUnreadDMs = async () => {
+        try {
+          const token = await getAuthToken();
+
+          if (!token) {
+            if (active) setUnreadDMCount(0);
+            return;
+          }
+
+          // Get the unread count from the backend
+          const response = await fetch(
+            `${API_BASE_URL}/api/dms/unread-count`,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: 'application/json',
+              },
+            },
+          );
+
+          if (!response.ok) {
+            throw new Error('Unable to load unread messages.');
+          }
+
+          const data = await response.json();
+
+          // Update the badge if Home is still active
+          if (active) {
+            setUnreadDMCount(
+              Number.isFinite(Number(data.unreadCount))
+                ? Math.max(0, Number(data.unreadCount))
+                : 0,
+            );
+          }
+        } catch (error) {
+          if (active) {
+            setUnreadDMCount(0);
+          }
+          console.error('Unread DM count error:', error);
+        }
+      };
+
+      void loadUnreadDMs();
+
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+
 
   // Refresh capsules when returning to the Home screen
   useFocusEffect(
@@ -85,24 +212,77 @@ function HomeScreen({ navigation }: any) {
           </TouchableOpacity>
 
           {/* Friends button */}
-          <TouchableOpacity
-            style={styles.quickLinkCard}
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate('Friends')}
-          >
-          <Users size={29} color="#735641" strokeWidth={2} />            
-          <Text style={styles.quickLinkText}>Friends</Text>
-          </TouchableOpacity>
+          
+{/* Friends shortcut with incoming request notification */}
+<TouchableOpacity
+  style={styles.quickLinkCard}
+  activeOpacity={0.8}
+  onPress={() => navigation.navigate('Friends')}
+  accessibilityRole="button"
+  accessibilityLabel={
+    friendRequestCount > 0
+      ? `Friends, ${friendRequestCount} pending requests`
+      : 'Friends'
+  }
+>
+      {/* Icon and notification count */}
+      <View style={styles.friendsIconWrapper}>
+        <Users
+          size={29}
+          color="#735641"
+          strokeWidth={2}
+        />
 
-          {/* DM button */}
+      {/* Only display badge when requests are pending */}
+      {friendRequestCount > 0 && (
+        <View style={styles.friendBadge}>
+          <Text style={styles.friendBadgeText}>
+            {friendRequestCount > 99 ? '99+' : friendRequestCount}
+          </Text>
+        </View>
+      )}
+    </View>
+
+    <Text style={styles.quickLinkText}>
+      Friends
+    </Text>
+  </TouchableOpacity>
+
+
+          {/* DM button with notification */}
           <TouchableOpacity
             style={styles.quickLinkCard}
             activeOpacity={0.8}
             onPress={() => navigation.navigate('DMs')}
+            accessibilityRole="button"
+            accessibilityLabel={
+              unreadDMCount > 0
+                ? `DMs, ${unreadDMCount} unread messages`
+                : 'DMs'
+            }
           >
-            <MessageCircle size={29} color="#735641" strokeWidth={2} />
-            <Text style={styles.quickLinkText}>DMs</Text>
+            <View style={styles.friendsIconWrapper}>
+              <MessageCircle
+                size={29}
+                color="#735641"
+                strokeWidth={2}
+              />
+
+              {/* Only show a badge when there are unread DMs */}
+              {unreadDMCount > 0 && (
+                <View style={styles.friendBadge}>
+                  <Text style={styles.friendBadgeText}>
+                    {unreadDMCount > 99 ? '99+' : unreadDMCount}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            <Text style={styles.quickLinkText}>
+              DMs
+            </Text>
           </TouchableOpacity>
+
 
           {/* Video temp button */}
           <TouchableOpacity
@@ -334,6 +514,32 @@ quickLinkText: {
     paddingBottom: 22,
     marginBottom: 20,
   },
+friendsIconWrapper: {
+  width: 44,
+  height: 32,
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+friendBadge: {
+  position: 'absolute',
+  top: -6,
+  right: -5,
+  backgroundColor: '#735641',
+  borderRadius: 12,
+  minWidth: 20,
+  height: 20,
+  paddingHorizontal: 4,
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderWidth: 2,
+  borderColor: '#F8F0E3',
+},
+friendBadgeText: {
+  color: '#FFFFFF',
+  fontSize: 9,
+  fontWeight: '800',
+},
+
 });
 
 export default HomeScreen;

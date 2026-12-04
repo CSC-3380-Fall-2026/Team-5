@@ -14,6 +14,7 @@ import {getAuthToken} from '../services/authStorage';
 // Defines the structure of one memory
 export type Memory = {
   id: string;
+  userId?: string;
   text: string;
   photoUri: string;
   latitude?: number | null;

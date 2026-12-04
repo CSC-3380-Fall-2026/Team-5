@@ -18,6 +18,7 @@ export async function loadCapsuleMemories(
     locked: false,
     memories: data.memories.map((m: any) => ({
       id: String(m.id),
+      userId: m.userId == null ? undefined : String(m.userId),
       text: m.content,
       photoUri: m.photoData || '',
       latitude: m.latitude,

@@ -7,6 +7,7 @@ afterEach(() => jest.restoreAllMocks());
 test('locked response hides content; repeated loads after unlock restore the same photo and coordinates', async () => {
   const memory = {
     id: 7,
+    userId: 5,
     content: 'Still here',
     photoData: 'data:image/png;base64,YQ==',
     latitude: 0,
@@ -30,6 +31,7 @@ test('locked response hides content; repeated loads after unlock restore the sam
   expect(refreshed).toEqual(opened);
   expect(opened.memories[0]).toEqual({
     id: '7',
+    userId: '5',
     text: 'Still here',
     photoUri: memory.photoData,
     latitude: 0,

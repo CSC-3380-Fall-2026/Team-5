@@ -13,10 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { getAuthToken } from '../services/authStorage';
-
-import { API_BASE_URL } from '../services/api';
-import { Person, readFriendResponse, updateFriendRequest } from '../services/friends';
+import { getPeople, Person, updateFriendRequest } from '../services/friends';
 
 const COLORS = {
   background: '#E8D8BE',
@@ -52,31 +49,7 @@ export default function FriendsListScreen({ navigation }: any) {
     try {
       setError('');
 
-      // Use the same keychain service as login so the saved token can be found.
-      const token = await getAuthToken();
-
-      if (!token) {
-        throw new Error('Please log in again to view people.');
-      }
-
-      const response = await fetch(
-        `${API_BASE_URL}/api/friends/users`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/json',
-          },
-        },
-      );
-
-      const data = await readFriendResponse(response);
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Unable to load people.');
-      }
-
-      setPeople(Array.isArray(data.users) ? data.users : []);
+      setPeople(await getPeople());
     } catch (err) {
       setError(
         err instanceof Error

@@ -113,3 +113,11 @@ test('a profile link opens the recipient chat and goes back to the profile', asy
   await fireEvent.press(screen.getByLabelText('Back to profile'));
   expect(goBack).toHaveBeenCalledTimes(1);
 });
+
+test('the chat header opens the current member’s profile', async () => {
+  const push = jest.fn();
+  await render(<DMScreen navigation={{ ...navigation, push }} />);
+  await fireEvent.press(await screen.findByLabelText('Message Alex'));
+  await fireEvent.press(await screen.findByRole('button', { name: 'View profile for Alex' }));
+  expect(push).toHaveBeenCalledWith('MemberProfile', { conversationMemberId: '20' });
+});

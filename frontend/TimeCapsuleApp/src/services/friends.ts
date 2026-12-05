@@ -8,6 +8,22 @@ export type Person = {
   relationship: 'none' | 'incoming' | 'outgoing' | 'friends';
 };
 
+export async function getPeople(): Promise<Person[]> {
+  const token = await getAuthToken();
+  if (!token) throw new Error('Please log in again to view people.');
+
+  const response = await fetch(`${API_BASE_URL}/api/friends/users`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+  });
+  const data = await readFriendResponse(response);
+  if (!response.ok) throw new Error(data.error || 'Unable to load people.');
+  return Array.isArray(data.users) ? data.users : [];
+}
+
 // An older running backend returns an HTML 404 page for the new friend routes
 export async function readFriendResponse(response: Response) {
   if (response.status === 404) {

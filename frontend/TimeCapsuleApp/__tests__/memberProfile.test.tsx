@@ -76,3 +76,28 @@ test('shows an empty state when no capsules include this member', async () => {
   expect(await screen.findByText('No shared capsules with Ellie yet.')).toBeTruthy();
   expect(screen.getByText('0 shared capsules')).toBeTruthy();
 });
+
+test('loads the member’s bio and friend status when opened from a chat', async () => {
+  jest.spyOn(globalThis, 'fetch').mockImplementation(async url => ({
+    ok: true,
+    json: async () => String(url).endsWith('/api/friends/users')
+      ? { users: [{ ...person, relationship: 'outgoing' }] }
+      : { capsules: [matchingCapsule] },
+  }) as Response);
+  const navigation = { goBack: jest.fn(), push: jest.fn() };
+  await render(
+    <CapsuleProvider>
+      <MemberProfileScreen
+        navigation={navigation}
+        route={{ params: { conversationMemberId: person.id } }}
+      />
+    </CapsuleProvider>,
+  );
+
+  expect(await screen.findByText(person.bio)).toBeTruthy();
+  expect(screen.getByText('Request sent')).toBeTruthy();
+  expect(await screen.findByText(matchingCapsule.title)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Message' }));
+  expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  expect(navigation.push).not.toHaveBeenCalled();
+});

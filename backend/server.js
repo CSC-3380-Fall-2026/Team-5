@@ -11,6 +11,12 @@ const {
   registerNotificationRoutes,
 } = require('./notifications');
 const {
+  PASSWORD_RESET_SCHEMA,
+  registerPasswordResetRoutes,
+  invalidateResetCode,
+} = require("./passwordReset");
+
+const {
   loadEnvironment,
   getDatabaseConfig,
   validateDatabaseConfig,
@@ -34,6 +40,7 @@ registerMemoryMapRoutes(app, () => pool, authenticateUser);
 registerFriendRoutes(app, () => pool, authenticateUser);
 
 registerDirectMessageRoutes(app, () => pool, authenticateUser);
+registerPasswordResetRoutes(app, () => pool);
 // Register capsule notification API routes
 registerNotificationRoutes(app, () => pool, authenticateUser);
 
@@ -331,6 +338,7 @@ app.put("/api/users/me/password", authenticateUser, async (req, res) => {
       `UPDATE app_users SET password_hash = ? WHERE id = ?`,
       [newHash, req.userId]
     );
+    await invalidateResetCode(pool, req.userId);
 
     return res.json({ message: "Password updated successfully." });
   } catch (error) {
@@ -400,6 +408,7 @@ app.put("/api/users/me/email", authenticateUser, async (req, res) => {
       `UPDATE app_users SET email = ? WHERE id = ?`,
       [cleanEmail, req.userId]
     );
+    await invalidateResetCode(pool, req.userId);
 
     return res.json({
       message: "Email updated successfully.",
@@ -1042,6 +1051,7 @@ async function startServer() {
   // Add persistent friend requests to existing databases without resetting their data.
   await pool.query(FRIEND_REQUESTS_SCHEMA);
   await pool.query(DIRECT_MESSAGES_SCHEMA);
+  await pool.query(PASSWORD_RESET_SCHEMA);
 
   // Create the notification table if it doesn't already exist
   await pool.query(NOTIFICATIONS_SCHEMA);

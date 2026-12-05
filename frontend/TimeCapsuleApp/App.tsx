@@ -5,7 +5,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import HomeScreen from './src/screens/HomeScreen';
 import CreateCapsuleScreen from './src/screens/CreateCapsuleScreen';
 import MyCapsulesScreen from './src/screens/MyCapsulesScreen';
-import ProfileScreen from './src/screens/ProfileScreen';
+import ProfileScreen, { MemberProfileScreen } from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import MemoryMapScreen from './src/screens/MemoryMapScreen';
 import VideoTemplatesScreen from './src/screens/VideoTemplatesScreen';
@@ -35,6 +35,7 @@ function App() {
         <Stack.Screen name="CapsuleDetails" component={CapsuleDetailsScreen} options={{ headerShown: false }}/>
         <Stack.Screen name="AddMemory" component={AddMemoryScreen} options={{ headerShown: false }}/>
         <Stack.Screen name="Profile" component={ProfileScreen}   options={{ headerShown: false }}/>
+        <Stack.Screen name="MemberProfile" component={MemberProfileScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Settings" component={SettingsScreen} options={{ headerShown: false }}/> 
         <Stack.Screen name="MemoryMap" component={MemoryMapScreen} options={{ headerShown: false }}/>
         <Stack.Screen name="VideoTemplates" component={VideoTemplatesScreen} options={{ headerShown: false }}/>

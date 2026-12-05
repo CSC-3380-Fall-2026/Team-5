@@ -6,7 +6,10 @@ const crypto = require("node:crypto");
 const jwt = require("jsonwebtoken");
 const { FRIEND_REQUESTS_SCHEMA, registerFriendRoutes } = require("./friends");
 const { registerDirectMessageRoutes, DIRECT_MESSAGES_SCHEMA } = require("./directMessages");
-
+const {
+  NOTIFICATIONS_SCHEMA,
+  registerNotificationRoutes,
+} = require('./notifications');
 const {
   loadEnvironment,
   getDatabaseConfig,
@@ -31,6 +34,8 @@ registerMemoryMapRoutes(app, () => pool, authenticateUser);
 registerFriendRoutes(app, () => pool, authenticateUser);
 
 registerDirectMessageRoutes(app, () => pool, authenticateUser);
+// Register capsule notification API routes
+registerNotificationRoutes(app, () => pool, authenticateUser);
 
 // Checks whether the backend and database are connected.
 app.get("/api/health", async (req, res) => {
@@ -595,6 +600,25 @@ app.post("/api/capsules", authenticateUser, async (req, res) => {
       ]
     );
 
+    console.log('Creating capsule notifications for:', uniqueFriendIds);
+
+    // Notify each friend who was added to the new capsule
+    for (const friendId of uniqueFriendIds) {
+      await connection.execute(
+        `INSERT INTO notifications
+          (user_id, actor_id, capsule_id, type, message)
+         VALUES (?, ?, ?, ?, ?)`,
+        [
+          friendId,
+          req.userId,
+          capsuleId,
+          'capsule_added',
+          `You were added to "${title.trim().slice(0, 180)}"!`,
+        ]
+      );
+    }
+
+
     // Save the capsule and all group memberships together.
     await connection.commit();
 
@@ -744,7 +768,39 @@ app.post("/api/capsules/:id/memories", authenticateUser, async (req, res) => {
       ]
     );
 
+    // Notify other capsule members when a new memory is added
+    // Do not include the memory's text or photo in the notification
+    try {
+      await pool.execute(
+        `INSERT INTO notifications
+          (user_id, actor_id, capsule_id, type, message)
+         SELECT
+           gm.user_id,
+           ?,
+           c.id,
+           'memory_added',
+           CONCAT(
+             'A new memory was added to "',
+             LEFT(c.title, 180),
+             '"!'
+           )
+         FROM capsules c
+         INNER JOIN group_members gm
+           ON gm.group_id = c.group_id
+         WHERE c.id = ?
+           AND gm.user_id <> ?`,
+        [req.userId, capsuleId, req.userId]
+      );
+    } catch (notificationError) {
+      // A notification failure should not undo a saved memory
+      console.error(
+        'Memory notification creation failed:',
+        notificationError
+      );
+    }
+
     return res.status(201).json({
+      
       message: "Memory added successfully.",
       memory: {
         id: String(memoryId),
@@ -987,6 +1043,9 @@ async function startServer() {
   await pool.query(FRIEND_REQUESTS_SCHEMA);
   await pool.query(DIRECT_MESSAGES_SCHEMA);
 
+  // Create the notification table if it doesn't already exist
+  await pool.query(NOTIFICATIONS_SCHEMA);
+
   // Check whether direct messages already support read tracking
   const [readColumns] = await pool.query(
     "SHOW COLUMNS FROM direct_messages LIKE 'read_at'"
@@ -1092,6 +1151,10 @@ app.delete("/api/capsules/:id", authenticateUser, async (req, res) => {
 
 module.exports = {app, setPool: value => { pool = value; }};
 
+module.exports = {
+  NOTIFICATIONS_SCHEMA,
+  registerNotificationRoutes,
+};
 if (require.main === module) startServer().catch((error) => {
   console.error("Failed to start API:", error.message);
   process.exit(1);

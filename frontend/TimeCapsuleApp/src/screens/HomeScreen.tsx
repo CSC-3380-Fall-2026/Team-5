@@ -3,7 +3,7 @@ import React, { useCallback, useState  } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {ScrollView,Text,StyleSheet,View,TouchableOpacity,Image,} from 'react-native';
-import {MapPin,Users,MessageCircle,Clapperboard,CircleUserRound,} from 'lucide-react-native';
+import {MapPin,Users,MessageCircle,Clapperboard,CircleUserRound,Bell,} from 'lucide-react-native';
 import CapsuleCard from '../components/CapsuleCard';
 import { useCapsules } from '../context/CapsuleContext';
 import DataState from '../components/DataState';
@@ -19,6 +19,8 @@ function HomeScreen({ navigation }: any) {
   const [friendRequestCount, setFriendRequestCount] = useState(0);
   // Number of unread direct messages
   const [unreadDMCount, setUnreadDMCount] = useState(0);
+  // Number of unread capsule notifications
+const [notificationCount, setNotificationCount] = useState(0);
 
     // Load incoming friend requests whenever Home is opened
     useFocusEffect(
@@ -138,6 +140,63 @@ function HomeScreen({ navigation }: any) {
   );
 
 
+  // Refresh the capsule notification count when Home is opened
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      const loadNotificationCount = async () => {
+        try {
+          const token = await getAuthToken();
+
+          if (!token) {
+            if (active) setNotificationCount(0);
+            return;
+          }
+
+          // Fetch notifications from the backend
+          const response = await fetch(
+            `${API_BASE_URL}/api/notifications`,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: 'application/json',
+              },
+            },
+          );
+
+          if (!response.ok) {
+            throw new Error('Unable to load notifications.');
+          }
+
+          const data = await response.json();
+
+          // Update the badge only while Home is active
+          if (active) {
+            setNotificationCount(
+              Number.isFinite(Number(data.unreadCount))
+                ? Math.max(0, Number(data.unreadCount))
+                : 0,
+            );
+          }
+        } catch (error) {
+          if (active) {
+            setNotificationCount(0);
+          }
+
+          console.error('Notification count error:', error);
+        }
+      };
+
+      void loadNotificationCount();
+
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+
 
   // Refresh capsules when returning to the Home screen
   useFocusEffect(
@@ -160,6 +219,34 @@ function HomeScreen({ navigation }: any) {
             style={styles.logo}
             resizeMode="contain"
           />
+
+        {/* Notification bell in the top-left corner */}
+        <TouchableOpacity
+          style={styles.notificationButton}
+          onPress={() => navigation.navigate('Notifications')}
+          accessibilityRole="button"
+          accessibilityLabel={
+            notificationCount > 0
+              ? `Notifications, ${notificationCount} unread`
+              : 'Notifications'
+          }
+        >
+          <Bell
+            size={25}
+            color="#735641"
+            strokeWidth={2}
+          />
+
+          {/* Show the unread notification badge */}
+          {notificationCount > 0 && (
+            <View style={styles.notificationBadge}>
+              <Text style={styles.notificationBadgeText}>
+                {notificationCount > 99 ? '99+' : notificationCount}
+              </Text>
+            </View>
+          )}
+        </TouchableOpacity>
+
 
           <TouchableOpacity
             style={styles.profileButton}
@@ -539,7 +626,39 @@ friendBadgeText: {
   fontSize: 9,
   fontWeight: '800',
 },
-
+notificationButton: {
+  position: 'absolute',
+  left: 0,
+  top: 12,
+  width: 42,
+  height: 42,
+  backgroundColor: '#F8F0E3',
+  borderWidth: 1,
+  borderColor: '#BFA88D',
+  borderRadius: 21,
+  justifyContent: 'center',
+  alignItems: 'center',
+  zIndex: 2,
+},
+notificationBadge: {
+  position: 'absolute',
+  top: -5,
+  right: -7,
+  backgroundColor: '#735641',
+  borderRadius: 12,
+  minWidth: 21,
+  height: 21,
+  paddingHorizontal: 4,
+  justifyContent: 'center',
+  alignItems: 'center',
+  borderWidth: 2,
+  borderColor: '#E8D8BE',
+},
+notificationBadgeText: {
+  color: '#FFFFFF',
+  fontSize: 10,
+  fontWeight: '800',
+},
 });
 
 export default HomeScreen;

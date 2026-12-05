@@ -39,7 +39,8 @@ test('searches the loaded directory by name or bio', async () => {
   await screen.findByLabelText('Send friend request to Alex Rivera');
   await fireEvent.changeText(screen.getByPlaceholderText('Search people...'), 'photographer');
   expect(screen.getByLabelText('Send friend request to Alex Rivera')).toBeTruthy();
-  expect(screen.queryByLabelText('Accept request from Sam Taylor')).toBeNull();
+  expect(screen.getByText('1 RESULTS')).toBeTruthy();
+  expect(screen.getByLabelText('Accept request from Sam Taylor')).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/friends/users'),
     expect.objectContaining({headers: expect.objectContaining({Authorization: 'Bearer test-token'})}));
 });
@@ -53,6 +54,13 @@ test('sends a request and shows the confirmed outgoing state', async () => {
     expect.objectContaining({method: 'POST'}));
 });
 
+test('opens the selected member profile from the directory', async () => {
+  const navigation = { navigate: jest.fn() };
+  await render(<FriendsListScreen navigation={navigation} />);
+  await fireEvent.press(await screen.findByLabelText('View profile for Alex Rivera'));
+  expect(navigation.navigate).toHaveBeenCalledWith('MemberProfile', { person: alex });
+});
+
 test.each(['accept', 'decline'] as const)('recipient can %s an incoming request', async action => {
   fetchMock.mockResolvedValueOnce({ok: true, json: async () => ({relationship: action === 'accept' ? 'friends' : 'none'})});
   await render(<FriendsListScreen />);
@@ -60,7 +68,7 @@ test.each(['accept', 'decline'] as const)('recipient can %s an incoming request'
   await fireEvent.press(await screen.findByLabelText(label + ' request from Sam Taylor'));
   await waitFor(() => expect(fetchMock).toHaveBeenLastCalledWith(expect.stringContaining('/requests/30'),
     expect.objectContaining({method: 'PATCH', body: JSON.stringify({action})})));
-  if (action === 'accept') expect(await screen.findByText('Friends')).toBeTruthy();
+  if (action === 'accept') expect(await screen.findByLabelText('Open profile for Sam Taylor')).toBeTruthy();
   else expect(await screen.findByLabelText('Send friend request to Sam Taylor')).toBeTruthy();
 });
 

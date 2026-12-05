@@ -97,3 +97,27 @@ test('an outdated backend shows an actionable error instead of a JSON parse erro
     ).toBeTruthy(),
   );
 });
+
+test('a profile link opens the recipient chat and goes back to the profile', async () => {
+  const goBack = jest.fn();
+  await render(
+    <DMScreen
+      navigation={{ ...navigation, goBack }}
+      route={{ params: { recipient: { id: '30', name: 'Sam' } } }}
+    />,
+  );
+  expect(await screen.findByText('Say hi to Sam')).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Message'), 'Hello Sam');
+  await fireEvent.press(screen.getByLabelText('Send message'));
+  expect(await screen.findByText('Hello Sam')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('Back to profile'));
+  expect(goBack).toHaveBeenCalledTimes(1);
+});
+
+test('the chat header opens the current member’s profile', async () => {
+  const push = jest.fn();
+  await render(<DMScreen navigation={{ ...navigation, push }} />);
+  await fireEvent.press(await screen.findByLabelText('Message Alex'));
+  await fireEvent.press(await screen.findByRole('button', { name: 'View profile for Alex' }));
+  expect(push).toHaveBeenCalledWith('MemberProfile', { conversationMemberId: '20' });
+});

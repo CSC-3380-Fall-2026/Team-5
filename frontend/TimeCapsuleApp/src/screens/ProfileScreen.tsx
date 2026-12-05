@@ -1,4 +1,4 @@
-﻿import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { API_BASE_URL } from '../services/api';
+import { useCapsules } from '../context/CapsuleContext';
+import { getPeople, Person, updateFriendRequest } from '../services/friends';
 import {
   getAuthToken,
 } from '../services/authStorage';
@@ -22,6 +24,205 @@ type Profile = {
   bio: string | null;
   role: string;
 };
+
+function ProfileHeader({ name, email }: { name: string; email?: string }) {
+  const initials = name.trim().split(/\s+/).slice(0, 2)
+    .map(part => part.charAt(0).toUpperCase()).join('');
+
+  return (
+    <View style={styles.profileSection}>
+      <View style={styles.profileImage}>
+        <Text style={styles.initials}>{initials}</Text>
+      </View>
+      <Text style={styles.name}>{name}</Text>
+      {email ? <Text style={styles.email}>{email}</Text> : null}
+    </View>
+  );
+}
+
+type MemberProfileParams = { person: Person } | { conversationMemberId: string };
+
+export function MemberProfileScreen({ navigation, route }: any) {
+  const params: MemberProfileParams = route.params;
+  const conversationMemberId = 'conversationMemberId' in params
+    ? params.conversationMemberId : undefined;
+  const [conversationMember, setConversationMember] = useState<Person | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useFocusEffect(useCallback(() => {
+    if (!conversationMemberId) return;
+    let active = true;
+    setLoadError('');
+    getPeople()
+      .then(people => {
+        const member = people.find(candidate => candidate.id === conversationMemberId);
+        if (!member) throw new Error('This member’s profile is unavailable.');
+        if (active) setConversationMember(member);
+      })
+      .catch(err => {
+        if (active) setLoadError(err instanceof Error ? err.message : 'Unable to load profile.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [conversationMemberId, retry]));
+
+  const person = 'person' in params ? params.person : conversationMember;
+  if (!person) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <ScrollView style={styles.container}>
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Text style={styles.backButtonText}>← Back</Text>
+          </TouchableOpacity>
+          <Text style={styles.title}>PROFILE</Text>
+          {loadError ? (
+            <>
+              <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text>
+              <ProfileAction onPress={() => setRetry(count => count + 1)}>Try again</ProfileAction>
+            </>
+          ) : (
+            <ActivityIndicator style={styles.loading} color="#735641" accessibilityLabel="Loading profile" />
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <MemberProfileContent
+      navigation={navigation}
+      person={person}
+      fromConversation={Boolean(conversationMemberId)}
+    />
+  );
+}
+
+function MemberProfileContent({ navigation, person, fromConversation }: {
+  navigation: any;
+  person: Person;
+  fromConversation: boolean;
+}) {
+  const { id, name, bio } = person;
+  const [relationship, setRelationship] = useState(person.relationship);
+  const [updating, setUpdating] = useState(false);
+  const pendingRequest = useRef(false);
+  const [requestError, setRequestError] = useState('');
+  const { capsules, loading, error, reload } = useCapsules();
+
+  useFocusEffect(useCallback(() => {
+    void reload();
+  }, [reload]));
+
+  const sharedCapsules = capsules.filter(capsule => capsule.memberIds?.includes(id));
+
+  async function updateRelationship(action?: 'accept' | 'decline') {
+    if (pendingRequest.current) return;
+    pendingRequest.current = true;
+    setUpdating(true);
+    setRequestError('');
+    try {
+      setRelationship(await updateFriendRequest(id, action));
+    } catch (err) {
+      setRequestError(err instanceof Error ? err.message : 'Unable to update friend request.');
+    } finally {
+      pendingRequest.current = false;
+      setUpdating(false);
+    }
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView style={styles.container}>
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+          <Text style={styles.backButtonText}>← Back</Text>
+        </TouchableOpacity>
+        <Text style={styles.title}>PROFILE</Text>
+        <ProfileHeader name={name} />
+
+        <View style={styles.infoSection}>
+          <Text style={styles.sectionTitle}>BIO</Text>
+          <Text style={styles.infoValue}>{bio || 'No bio added yet.'}</Text>
+        </View>
+
+        <View style={styles.buttonSection}>
+          {relationship === 'none' && (
+            <ProfileAction disabled={updating} onPress={() => updateRelationship()}>
+              {updating ? 'Sending…' : 'Add friend'}
+            </ProfileAction>
+          )}
+          {relationship === 'incoming' && (
+            <>
+              <Text style={styles.infoValue}>Wants to be friends</Text>
+              <ProfileAction disabled={updating} onPress={() => updateRelationship('accept')}>
+                Accept request
+              </ProfileAction>
+              <ProfileAction disabled={updating} onPress={() => updateRelationship('decline')}>
+                Decline request
+              </ProfileAction>
+            </>
+          )}
+          {relationship === 'outgoing' && <Text style={styles.infoValue}>Request sent</Text>}
+          {relationship === 'friends' && <Text style={styles.infoValue}>Friends</Text>}
+          {!!requestError && <Text accessibilityRole="alert" style={styles.infoValue}>{requestError}</Text>}
+          <ProfileAction onPress={() => {
+            if (fromConversation) {
+              navigation.goBack();
+            } else {
+              navigation.push('DMs', { recipient: { id, name } });
+            }
+          }}>
+            Message
+          </ProfileAction>
+        </View>
+
+        <View style={styles.infoSection}>
+          <Text style={styles.sectionTitle}>SHARED CAPSULES</Text>
+          {loading ? (
+            <ActivityIndicator color="#735641" accessibilityLabel="Loading shared capsules" />
+          ) : error ? (
+            <>
+              <Text style={styles.infoValue}>{error}</Text>
+              <TouchableOpacity accessibilityRole="button" onPress={reload}>
+                <Text style={styles.backButtonText}>Try again</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <Text style={styles.infoValue}>
+                {sharedCapsules.length} {sharedCapsules.length === 1 ? 'shared capsule' : 'shared capsules'}
+              </Text>
+              {sharedCapsules.length === 0 && (
+                <Text style={styles.infoValue}>No shared capsules with {name} yet.</Text>
+              )}
+              {sharedCapsules.map(capsule => (
+                <Text key={capsule.id} style={styles.infoValue}>{capsule.name}</Text>
+              ))}
+            </>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function ProfileAction({ children, onPress, disabled }: {
+  children: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <TouchableOpacity
+      style={styles.secondaryButton}
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+    >
+      <Text style={styles.secondaryButtonText}>{children}</Text>
+    </TouchableOpacity>
+  );
+}
 
 function ProfileScreen({ navigation }: any) {
   // Stores the logged-in user's profile information
@@ -86,20 +287,6 @@ function ProfileScreen({ navigation }: any) {
     }, []),
   );
 
-  // Creates initials from the user's full name
-  const fullName = profile?.name || '';
-
-  const nameParts = fullName
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-
-  const initials = nameParts
-    .slice(0, 2)
-    .map(part => part.charAt(0).toUpperCase())
-    .join('');
-
-
   // Controls what is displayed while loading or after loading
   function renderProfileContent() {
     if (loading) {
@@ -122,22 +309,7 @@ function ProfileScreen({ navigation }: any) {
 
     return (
       <>
-        {/* Main profile section */}
-        <View style={styles.profileSection}>
-          <View style={styles.profileImage}>
-            <Text style={styles.initials}>
-              {initials}
-            </Text>
-          </View>
-
-          <Text style={styles.name}>
-            {profile.name}
-          </Text>
-
-          <Text style={styles.email}>
-            {profile.email}
-          </Text>
-        </View>
+        <ProfileHeader name={profile.name} email={profile.email} />
 
         {/* Account information */}
         <View style={styles.infoSection}>
@@ -194,12 +366,9 @@ function ProfileScreen({ navigation }: any) {
         {/* Profile navigation buttons */}
         <View style={styles.buttonSection}>
           <View style={styles.buttonSection}>
-            <TouchableOpacity
-              style={styles.secondaryButton}
-              onPress={() => navigation.navigate('Settings')}
-            >
-              <Text style={styles.secondaryButtonText}>SETTINGS</Text>
-            </TouchableOpacity>
+            <ProfileAction onPress={() => navigation.navigate('Settings')}>
+              SETTINGS
+            </ProfileAction>
 
           </View>
         </View>

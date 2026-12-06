@@ -2,6 +2,7 @@
 import {
   View,
   Text,
+  Image,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
@@ -21,6 +22,7 @@ type Profile = {
   email: string;
   bio: string | null;
   role: string;
+  profilePicture: string | null;
 };
 
 function ProfileScreen({ navigation }: any) {
@@ -124,11 +126,19 @@ function ProfileScreen({ navigation }: any) {
       <>
         {/* Main profile section */}
         <View style={styles.profileSection}>
-          <View style={styles.profileImage}>
-            <Text style={styles.initials}>
-              {initials}
-            </Text>
-          </View>
+        <View style={styles.profileImage}>
+          {profile.profilePicture ? (
+            <Image
+              source={{ uri: profile.profilePicture }}
+              style={styles.profilePhoto}
+              resizeMode="cover"
+        />
+  ) : (
+    <Text style={styles.initials}>
+      {initials}
+    </Text>
+  )}
+</View>
 
           <Text style={styles.name}>
             {profile.name}
@@ -259,6 +269,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
+    overflow: 'hidden',
+  },
+  profilePhoto: {
+  width: '100%',
+  height: '100%',
   },
 
   initials: {

@@ -68,10 +68,10 @@ export async function getProfile() {
   if (!response.ok) {
     throw new Error(data.error || 'Unable to load profile.');
   }
-  return data.user as { id: string; name: string; bio: string | null; email: string };
+  return data.user as { id: string; name: string; bio: string | null; email: string, profilePicture: string | null; role: string; created_at: string };
 }
 
-export async function updateProfile(name: string, bio: string) {
+export async function updateProfile(name: string, bio: string, profilePicture: string | null) {
   const token = await getToken();
   const response = await fetch(`${API_BASE_URL}/api/users/me/profile`, {
     method: 'PUT',
@@ -79,7 +79,7 @@ export async function updateProfile(name: string, bio: string) {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ name, bio }),
+    body: JSON.stringify({ name, bio, profilePicture }),
   });
   const data = await response.json();
   if (!response.ok) {
@@ -129,6 +129,9 @@ export async function resetPassword(
   if (!response.ok) {
     throw new Error(data.error || 'Unable to reset password.');
   }
+
+  return data;
+}
 
 
 export async function updateMemory(

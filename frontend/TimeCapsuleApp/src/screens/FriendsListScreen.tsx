@@ -3,6 +3,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   RefreshControl,
   ScrollView,
   StatusBar,
@@ -21,6 +22,7 @@ type Person = {
   id: string;
   name: string;
   bio: string | null;
+  profile_picture: string | null;
   relationship: 'none' | 'incoming' | 'outgoing' | 'friends';
 };
 
@@ -180,9 +182,17 @@ export default function FriendsListScreen({ navigation }: any) {
   const renderPerson = ({ item }: { item: Person }) => (
     <View style={styles.personRow}>
       <View style={styles.personAvatar}>
-        <Text style={styles.personInitials}>
-          {getInitials(item.name)}
-        </Text>
+        {item.profile_picture ? (
+          <Image
+            source={{ uri: item.profile_picture }}
+            style={styles.avatarPhoto}
+            resizeMode="cover"
+          />
+        ) : (
+          <Text style={styles.personInitials}>
+            {getInitials(item.name)}
+          </Text>
+        )}
       </View>
 
       <View style={styles.personInfo}>
@@ -328,9 +338,17 @@ export default function FriendsListScreen({ navigation }: any) {
           <View key={person.id} style={styles.circlePerson}>
             <View style={styles.circleAvatarBorder}>
               <View style={styles.circleAvatar}>
-                <Text style={styles.circleInitials}>
-                  {getInitials(person.name)}
-                </Text>
+                {person.profile_picture ? (
+                  <Image
+                    source={{ uri: person.profile_picture }}
+                    style={styles.avatarPhoto}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Text style={styles.circleInitials}>
+                    {getInitials(person.name)}
+                  </Text>
+                )}
               </View>
             </View>
 
@@ -618,6 +636,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.raised,
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
   },
 
   circleInitials: {
@@ -719,6 +738,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 13,
+    overflow: 'hidden',
+  },
+  
+  avatarPhoto: {
+  width: '100%',
+  height: '100%',
   },
 
   personInitials: {

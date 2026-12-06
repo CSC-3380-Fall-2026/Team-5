@@ -2,6 +2,7 @@
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   TouchableOpacity,
   TextInput,
@@ -20,6 +21,7 @@ import {
 } from '../services/api';
 // Reusable popup that matches the Time Capsule theme
 import Modal from '../components/Modal';
+import { launchImageLibrary } from 'react-native-image-picker';
 
 function SettingsScreen({ navigation }: any) {
   const [successVisible, setSuccessVisible] = useState(false);
@@ -27,6 +29,7 @@ function SettingsScreen({ navigation }: any) {
   const [logoutVisible, setLogoutVisible] = useState(false);
   const [name, setName] = useState('');
   const [bio, setBio] = useState('');
+  const [profilePicture, setProfilePicture] = useState<string | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -37,11 +40,61 @@ function SettingsScreen({ navigation }: any) {
       .then((user) => {
         setName(user.name);
         setBio(user.bio ?? '');
+        setProfilePicture(user.profilePicture ?? null);
       })
       .catch((error: any) => setProfileError(error.message))
       .finally(() => setProfileLoading(false));
   }, []);
 
+  // Opens the phone's photo library to select a profile picture.
+async function chooseProfilePicture() {
+  setProfileError(null);
+
+  try {
+    const result = await launchImageLibrary({
+      mediaType: 'photo',
+      includeBase64: true,
+      maxWidth: 500,
+      maxHeight: 500,
+      quality: 0.7,
+    });
+
+    if (result.didCancel) {
+      return;
+    }
+
+    if (result.errorCode) {
+      throw new Error('Unable to open photo library.');
+    }
+
+    const selectedPhoto = result.assets?.[0];
+
+    if (!selectedPhoto?.base64) {
+      throw new Error('Please choose another photo.');
+    }
+
+    const imageType = selectedPhoto.type ?? 'image/jpeg';
+
+    const photoData =
+      `data:${imageType};base64,${selectedPhoto.base64}`;
+
+    if (
+      !/^data:image\/(jpeg|png|webp);base64,/.test(photoData) ||
+      photoData.length > 2_000_000
+    ) {
+      throw new Error('Please select a smaller JPEG, PNG, or WebP image.');
+    }
+
+    setProfilePicture(photoData);
+  } catch (error) {
+    setProfileError(
+      error instanceof Error
+        ? error.message
+        : 'Unable to select profile picture.',
+    );
+  }
+}
+  
   const handleUpdateProfile = async () => {
     setProfileError(null);
 
@@ -57,7 +110,7 @@ function SettingsScreen({ navigation }: any) {
 
     setProfileSaving(true);
     try {
-      await updateProfile(name.trim(), bio.trim());
+      await updateProfile(name.trim(), bio.trim(), profilePicture);
     // Show the themed success popup after saving the profile
     setSuccessMessage('Your profile was updated.');
     setSuccessVisible(true);    } catch (error: any) {
@@ -165,6 +218,50 @@ const confirmLogout = () => {
             <ActivityIndicator color="#735641" />
           ) : (
             <>
+            {/* Profile picture selection */}
+<View style={styles.pictureSection}>
+  <View style={styles.picturePreview}>
+    {profilePicture ? (
+      <Image
+        source={{ uri: profilePicture }}
+        style={styles.pictureImage}
+        resizeMode="cover"
+      />
+    ) : (
+      <Text style={styles.pictureInitials}>
+        {name
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map(part => part.charAt(0).toUpperCase())
+          .join('')}
+      </Text>
+    )}
+  </View>
+
+  <TouchableOpacity
+    style={styles.pictureButton}
+    onPress={chooseProfilePicture}
+    disabled={profileSaving}
+  >
+    <Text style={styles.pictureButtonText}>
+      {profilePicture
+        ? 'CHANGE PROFILE PICTURE'
+        : 'CHOOSE PROFILE PICTURE'}
+    </Text>
+  </TouchableOpacity>
+
+  {profilePicture ? (
+    <TouchableOpacity
+      onPress={() => setProfilePicture(null)}
+      disabled={profileSaving}
+    >
+      <Text style={styles.removePictureText}>
+        Remove picture
+      </Text>
+    </TouchableOpacity>
+  ) : null}
+</View>
               <TextInput
                 style={styles.input}
                 placeholder="Name"
@@ -426,7 +523,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1,
   },
-   bioInput: {
+  bioInput: {
     minHeight: 90,
     textAlignVertical: 'top',
   },
@@ -440,6 +537,52 @@ successMessage: {
   color: '#806A58',
   fontSize: 15,
   lineHeight: 22,
+},
+pictureSection: {
+  alignItems: 'center',
+  marginBottom: 20,
+},
+picturePreview: {
+  width: 110,
+  height: 110,
+  borderRadius: 55,
+  backgroundColor: '#735641',
+  borderWidth: 2,
+  borderColor: '#5B4435',
+  alignItems: 'center',
+  justifyContent: 'center',
+  overflow: 'hidden',
+  marginBottom: 14,
+},
+pictureImage: {
+  width: '100%',
+  height: '100%',
+},
+pictureInitials: {
+  fontSize: 32,
+  fontWeight: '700',
+  color: '#FFF5E8',
+},
+pictureButton: {
+  backgroundColor: '#F8F0E3',
+  borderWidth: 1,
+  borderColor: '#BFA88D',
+  borderRadius: 8,
+  paddingVertical: 12,
+  paddingHorizontal: 16,
+  alignItems: 'center',
+},
+pictureButtonText: {
+  color: '#50382B',
+  fontSize: 12,
+  fontWeight: '800',
+  letterSpacing: 1,
+},
+removePictureText: {
+  color: '#B3261E',
+  fontSize: 13,
+  marginTop: 12,
+  fontWeight: '600',
 },
 
 // Dark overlay behind the logout confirmation popup

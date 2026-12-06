@@ -8,7 +8,7 @@ import CapsuleCard from '../components/CapsuleCard';
 import { useCapsules } from '../context/CapsuleContext';
 import DataState from '../components/DataState';
 import { getAuthToken } from '../services/authStorage';
-import { API_BASE_URL } from '../services/api';
+import { API_BASE_URL, getProfile } from '../services/api';
 
 // Home screen with new updated layout and style
 function HomeScreen({ navigation }: any) {
@@ -22,6 +22,36 @@ function HomeScreen({ navigation }: any) {
   // Number of unread capsule notifications
 const [notificationCount, setNotificationCount] = useState(0);
 
+const [profilePicture, setProfilePicture] = useState<string | null>(null);
+
+// Refresh the profile picture whenever Home becomes active.
+useFocusEffect(
+  useCallback(() => {
+    let active = true;
+
+    const loadProfilePicture = async () => {
+      try {
+        const user = await getProfile();
+
+        if (active) {
+          setProfilePicture(user.profilePicture ?? null);
+        }
+      } catch (error) {
+        if (active) {
+          setProfilePicture(null);
+        }
+
+        console.error('Profile picture error:', error);
+      }
+    };
+
+    void loadProfilePicture();
+
+    return () => {
+      active = false;
+    };
+  }, []),
+);
     // Load incoming friend requests whenever Home is opened
     useFocusEffect(
       useCallback(() => {
@@ -254,7 +284,19 @@ const [notificationCount, setNotificationCount] = useState(0);
             accessibilityRole="button"
             accessibilityLabel="Open profile"
           >
-            <CircleUserRound size={25} color="#735641" strokeWidth={2} />
+        {profilePicture ? (
+          <Image
+            source={{ uri: profilePicture }}
+            style={styles.profilePhoto}
+            resizeMode="cover"
+          />
+      ) : (
+          <CircleUserRound
+            size={25}
+            color="#735641"
+            strokeWidth={2}
+          />
+        )}          
           </TouchableOpacity>
         </View>
 
@@ -465,6 +507,12 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
+  },
+  
+  profilePhoto: {
+  width: '100%',
+  height: '100%',
   },
 
   profileIcon: {

@@ -27,6 +27,7 @@ export type Capsule = {
   name: string;
   unlockDate: string;
   friends: string[];
+  memberIds?: string[];
   memories?: Memory[];
   memoryCount?: number;
 };
@@ -98,6 +99,10 @@ export function CapsuleProvider({children}: CapsuleProviderProps) {
         unlockDate: `${
           unlockDate.getMonth() + 1
         }/${unlockDate.getDate()}/${unlockDate.getFullYear()}`,
+
+        memberIds: (capsule.members ?? []).map(
+          (member: {id: string}) => String(member.id),
+        ),
 
         friends: (capsule.members ?? [])
           .filter(

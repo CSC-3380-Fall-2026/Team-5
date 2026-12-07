@@ -12,7 +12,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { API_BASE_URL } from '../services/api';
 import { useCapsules } from '../context/CapsuleContext';
-import { Person, updateFriendRequest } from '../services/friends';
+import { getPeople, Person, updateFriendRequest } from '../services/friends';
 import {
   getAuthToken,
 } from '../services/authStorage';
@@ -40,8 +40,70 @@ function ProfileHeader({ name, email }: { name: string; email?: string }) {
   );
 }
 
+type MemberProfileParams = { person: Person } | { conversationMemberId: string };
+
 export function MemberProfileScreen({ navigation, route }: any) {
-  const person: Person = route.params.person;
+  const params: MemberProfileParams = route.params;
+  const conversationMemberId = 'conversationMemberId' in params
+    ? params.conversationMemberId : undefined;
+  const [conversationMember, setConversationMember] = useState<Person | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  useFocusEffect(useCallback(() => {
+    if (!conversationMemberId) return;
+    let active = true;
+    setLoadError('');
+    getPeople()
+      .then(people => {
+        const member = people.find(candidate => candidate.id === conversationMemberId);
+        if (!member) throw new Error('This member’s profile is unavailable.');
+        if (active) setConversationMember(member);
+      })
+      .catch(err => {
+        if (active) setLoadError(err instanceof Error ? err.message : 'Unable to load profile.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [conversationMemberId, retry]));
+
+  const person = 'person' in params ? params.person : conversationMember;
+  if (!person) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <ScrollView style={styles.container}>
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Text style={styles.backButtonText}>← Back</Text>
+          </TouchableOpacity>
+          <Text style={styles.title}>PROFILE</Text>
+          {loadError ? (
+            <>
+              <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text>
+              <ProfileAction onPress={() => setRetry(count => count + 1)}>Try again</ProfileAction>
+            </>
+          ) : (
+            <ActivityIndicator style={styles.loading} color="#735641" accessibilityLabel="Loading profile" />
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <MemberProfileContent
+      navigation={navigation}
+      person={person}
+      fromConversation={Boolean(conversationMemberId)}
+    />
+  );
+}
+
+function MemberProfileContent({ navigation, person, fromConversation }: {
+  navigation: any;
+  person: Person;
+  fromConversation: boolean;
+}) {
   const { id, name, bio } = person;
   const [relationship, setRelationship] = useState(person.relationship);
   const [updating, setUpdating] = useState(false);
@@ -104,7 +166,13 @@ export function MemberProfileScreen({ navigation, route }: any) {
           {relationship === 'outgoing' && <Text style={styles.infoValue}>Request sent</Text>}
           {relationship === 'friends' && <Text style={styles.infoValue}>Friends</Text>}
           {!!requestError && <Text accessibilityRole="alert" style={styles.infoValue}>{requestError}</Text>}
-          <ProfileAction onPress={() => navigation.push('DMs', { recipient: { id, name } })}>
+          <ProfileAction onPress={() => {
+            if (fromConversation) {
+              navigation.goBack();
+            } else {
+              navigation.push('DMs', { recipient: { id, name } });
+            }
+          }}>
             Message
           </ProfileAction>
         </View>

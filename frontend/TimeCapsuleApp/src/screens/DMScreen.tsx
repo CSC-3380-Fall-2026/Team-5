@@ -334,12 +334,26 @@ export default function DMScreen({ navigation, route }: any) {
 
   {/* Messages title and refresh button */}
   <View style={styles.titleRow}>
-    {/* Show Messages or the selected conversation name */}
-    <View style={styles.heading}>
-      <Text numberOfLines={1} style={styles.title}>
-        {selected ? selected.name : 'Messages'}
-      </Text>
-    </View>
+    {selected ? (
+      <TouchableOpacity
+        style={styles.chatProfile}
+        accessibilityRole="button"
+        accessibilityLabel={`View profile for ${selected.name}`}
+        onPress={() => navigation.push('MemberProfile', { conversationMemberId: selected.id })}
+      >
+        <View style={styles.chatAvatar}>
+          <Text style={styles.chatInitial}>{selected.name.trim().charAt(0).toUpperCase()}</Text>
+        </View>
+        <View style={styles.heading}>
+          <Text numberOfLines={1} style={styles.chatName}>{selected.name}</Text>
+          <Text style={styles.profileLink}>View profile ›</Text>
+        </View>
+      </TouchableOpacity>
+    ) : (
+      <View style={styles.heading}>
+        <Text style={styles.title}>Messages</Text>
+      </View>
+    )}
 
     {/* Refresh the inbox or selected conversation */}
     <TouchableOpacity
@@ -564,11 +578,25 @@ titleRow: {
   justifyContent: 'space-between',
 },
 
-heading: {
-  flex: 1,
-},
-
-
+  heading: { flex: 1 },
+  chatProfile: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 4,
+  },
+  chatAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#735641',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chatInitial: { fontSize: 19, fontWeight: '800', color: '#FFF5E8' },
+  chatName: { fontSize: 20, fontWeight: '800', color: '#50382B' },
+  profileLink: { fontSize: 13, fontWeight: '600', color: '#735641', marginTop: 2 },
   title: { fontSize: 27, fontWeight: '800', color: '#50382B' },
   refresh: { padding: 10 },
   refreshText: { fontSize: 26, color: '#735641' },

@@ -99,7 +99,7 @@ export default function LoginScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-       <View style={styles.card}>
+      <View style={styles.card}>
         <Image
           source={require('../../assets/logos/time_capsule_logo.png')}
           style={styles.logo}
@@ -114,10 +114,6 @@ export default function LoginScreen() {
 
             <Text style={styles.welcome}>
               Welcome Back!
-            </Text>
-
-            <Text style={styles.description}>
-              Sign in to revisit your memories.
             </Text>
 
             <Text style={styles.label}>
@@ -173,6 +169,16 @@ export default function LoginScreen() {
               <Text style={styles.loginButtonText}>
                 LOG IN
               </Text>
+            </TouchableOpacity>
+
+            {/* Forgot Password Link */}
+            <TouchableOpacity
+              style={styles.forgotPasswordRow}
+              onPress={() => navigation.navigate('ForgotPassword')}
+            >
+            <Text style={styles.forgotPasswordLink}>
+              Forgot Password?
+            </Text>
             </TouchableOpacity>
 
             {/* Sign Up Link */}
@@ -252,12 +258,13 @@ const styles = StyleSheet.create({
     marginVertical: 26,
   },
 
-  welcome: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#50382B',
-    textAlign: 'center',
-  },
+welcome: {
+  fontSize: 24,
+  fontWeight: '700',
+  color: '#50382B',
+  textAlign: 'center',
+  marginBottom: 20,
+},
 
   description: {
     fontSize: 14,
@@ -284,7 +291,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     color: '#3D3028',
     fontSize: 15,
-    marginBottom: 22,
+    marginBottom: 18,
   },
 
   passwordContainer: {
@@ -325,6 +332,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     letterSpacing: 2,
+  },
+  forgotPasswordRow: {
+    alignItems: 'center',
+    marginTop: 16,
+  },
+
+  forgotPasswordLink: {
+    color: '#735641',
+    fontSize: 13,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
   },
 
   signUpRow: {

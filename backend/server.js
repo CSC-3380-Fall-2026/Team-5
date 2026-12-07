@@ -6,6 +6,15 @@ const crypto = require("node:crypto");
 const jwt = require("jsonwebtoken");
 const { FRIEND_REQUESTS_SCHEMA, registerFriendRoutes } = require("./friends");
 const { registerDirectMessageRoutes, DIRECT_MESSAGES_SCHEMA } = require("./directMessages");
+const {
+  NOTIFICATIONS_SCHEMA,
+  registerNotificationRoutes,
+} = require('./notifications');
+const {
+  PASSWORD_RESET_SCHEMA,
+  registerPasswordResetRoutes,
+  invalidateResetCode,
+} = require("./passwordReset");
 
 const {
   loadEnvironment,
@@ -31,6 +40,9 @@ registerMemoryMapRoutes(app, () => pool, authenticateUser);
 registerFriendRoutes(app, () => pool, authenticateUser);
 
 registerDirectMessageRoutes(app, () => pool, authenticateUser);
+registerPasswordResetRoutes(app, () => pool);
+// Register capsule notification API routes
+registerNotificationRoutes(app, () => pool, authenticateUser);
 
 // Checks whether the backend and database are connected.
 app.get("/api/health", async (req, res) => {
@@ -326,6 +338,7 @@ app.put("/api/users/me/password", authenticateUser, async (req, res) => {
       `UPDATE app_users SET password_hash = ? WHERE id = ?`,
       [newHash, req.userId]
     );
+    await invalidateResetCode(pool, req.userId);
 
     return res.json({ message: "Password updated successfully." });
   } catch (error) {
@@ -395,6 +408,7 @@ app.put("/api/users/me/email", authenticateUser, async (req, res) => {
       `UPDATE app_users SET email = ? WHERE id = ?`,
       [cleanEmail, req.userId]
     );
+    await invalidateResetCode(pool, req.userId);
 
     return res.json({
       message: "Email updated successfully.",
@@ -595,6 +609,25 @@ app.post("/api/capsules", authenticateUser, async (req, res) => {
       ]
     );
 
+    console.log('Creating capsule notifications for:', uniqueFriendIds);
+
+    // Notify each friend who was added to the new capsule
+    for (const friendId of uniqueFriendIds) {
+      await connection.execute(
+        `INSERT INTO notifications
+          (user_id, actor_id, capsule_id, type, message)
+         VALUES (?, ?, ?, ?, ?)`,
+        [
+          friendId,
+          req.userId,
+          capsuleId,
+          'capsule_added',
+          `You were added to "${title.trim().slice(0, 180)}"!`,
+        ]
+      );
+    }
+
+
     // Save the capsule and all group memberships together.
     await connection.commit();
 
@@ -744,7 +777,39 @@ app.post("/api/capsules/:id/memories", authenticateUser, async (req, res) => {
       ]
     );
 
+    // Notify other capsule members when a new memory is added
+    // Do not include the memory's text or photo in the notification
+    try {
+      await pool.execute(
+        `INSERT INTO notifications
+          (user_id, actor_id, capsule_id, type, message)
+         SELECT
+           gm.user_id,
+           ?,
+           c.id,
+           'memory_added',
+           CONCAT(
+             'A new memory was added to "',
+             LEFT(c.title, 180),
+             '"!'
+           )
+         FROM capsules c
+         INNER JOIN group_members gm
+           ON gm.group_id = c.group_id
+         WHERE c.id = ?
+           AND gm.user_id <> ?`,
+        [req.userId, capsuleId, req.userId]
+      );
+    } catch (notificationError) {
+      // A notification failure should not undo a saved memory
+      console.error(
+        'Memory notification creation failed:',
+        notificationError
+      );
+    }
+
     return res.status(201).json({
+      
       message: "Memory added successfully.",
       memory: {
         id: String(memoryId),
@@ -819,6 +884,113 @@ app.get("/api/capsules/:id/memories", authenticateUser, async (req, res) => {
     });
   }
 });
+
+// Edits a memory's text. Only the memory's author can edit it.
+app.put(
+  "/api/capsules/:capsuleId/memories/:memoryId",
+  authenticateUser,
+  async (req, res) => {
+    try {
+      const { capsuleId, memoryId } = req.params;
+      const { content } = req.body ?? {};
+
+      if (typeof content !== "string" || !content.trim()) {
+        return res.status(400).json({
+          error: "Memory text is required.",
+        });
+      }
+
+      const [memories] = await pool.execute(
+        `SELECT id, user_id
+         FROM messages
+         WHERE id = ? AND capsule_id = ?
+         LIMIT 1`,
+        [memoryId, capsuleId]
+      );
+
+      if (memories.length === 0) {
+        return res.status(404).json({
+          error: "Memory not found.",
+        });
+      }
+
+      if (String(memories[0].user_id) !== String(req.userId)) {
+        return res.status(403).json({
+          error: "You can only edit your own memories.",
+        });
+      }
+
+      await pool.execute(
+        `UPDATE messages SET content = ? WHERE id = ?`,
+        [content.trim(), memoryId]
+      );
+      
+      return res.json({
+        message: "Memory updated successfully.",
+        memory: {
+          id: String(memoryId),
+          capsuleId: String(capsuleId),
+          content: content.trim(),
+        },
+      });
+    } catch (error) {
+      console.error("Memory update failed:", error);
+
+      return res.status(500).json({
+        error: "Unable to update memory.",
+      });
+    }
+  }
+);
+
+// Deletes a memory. The author or the capsule creator can delete it.
+app.delete(
+  "/api/capsules/:capsuleId/memories/:memoryId",
+  authenticateUser,
+  async (req, res) => {
+    try {
+      const { capsuleId, memoryId } = req.params;
+
+      const [memories] = await pool.execute(
+        `SELECT messages.id, messages.user_id, capsules.created_by
+         FROM messages
+         INNER JOIN capsules ON messages.capsule_id = capsules.id
+         WHERE messages.id = ? AND messages.capsule_id = ?
+         LIMIT 1`,
+        [memoryId, capsuleId]
+      );
+
+      if (memories.length === 0) {
+        return res.status(404).json({
+          error: "Memory not found.",
+        });
+      }
+
+      const isAuthor = String(memories[0].user_id) === String(req.userId);
+      const isCapsuleCreator =
+        String(memories[0].created_by) === String(req.userId);
+
+      if (!isAuthor && !isCapsuleCreator) {
+        return res.status(403).json({
+          error: "You do not have permission to delete this memory.",
+        });
+      }
+
+      await pool.execute(`DELETE FROM messages WHERE id = ?`, [memoryId]);
+
+      return res.json({
+        message: "Memory deleted successfully.",
+      });
+    } catch (error) {
+      console.error("Memory deletion failed:", error);
+
+      return res.status(500).json({
+        error: "Unable to delete memory.",
+      });
+    }
+  }
+);
+
 // Permanently unlocks a capsule for testing/demo purposes
 app.patch(
   "/api/capsules/:id/unlock-now",
@@ -879,7 +1051,35 @@ async function startServer() {
   // Add persistent friend requests to existing databases without resetting their data.
   await pool.query(FRIEND_REQUESTS_SCHEMA);
   await pool.query(DIRECT_MESSAGES_SCHEMA);
+  await pool.query(PASSWORD_RESET_SCHEMA);
+
+  // Create the notification table if it doesn't already exist
+  await pool.query(NOTIFICATIONS_SCHEMA);
+
+  // Check whether direct messages already support read tracking
+  const [readColumns] = await pool.query(
+    "SHOW COLUMNS FROM direct_messages LIKE 'read_at'"
+  );
+
+  // Only modify the table if read tracking has not been added yet
+  if (readColumns.length === 0) {
+    // Add a nullable timestamp for tracking when messages are read
+    await pool.query(`
+      ALTER TABLE direct_messages
+      ADD COLUMN read_at TIMESTAMP NULL DEFAULT NULL
+    `);
+
+    // Treat existing messages as read so old conversations
+    // do not suddenly generate notification badges
+    await pool.query(`
+      UPDATE direct_messages
+      SET read_at = created_at
+      WHERE read_at IS NULL
+    `);
+  }
+
   await ensureMemoryLocationSchema(pool);
+
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`API running on port ${PORT}`);
@@ -961,6 +1161,10 @@ app.delete("/api/capsules/:id", authenticateUser, async (req, res) => {
 
 module.exports = {app, setPool: value => { pool = value; }};
 
+module.exports = {
+  NOTIFICATIONS_SCHEMA,
+  registerNotificationRoutes,
+};
 if (require.main === module) startServer().catch((error) => {
   console.error("Failed to start API:", error.message);
   process.exit(1);

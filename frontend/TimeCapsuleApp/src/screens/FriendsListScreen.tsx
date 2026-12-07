@@ -13,16 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { getAuthToken } from '../services/authStorage';
-
-import { API_BASE_URL } from '../services/api';
-
-type Person = {
-  id: string;
-  name: string;
-  bio: string | null;
-  relationship: 'none' | 'incoming' | 'outgoing' | 'friends';
-};
+import { getPeople, Person, updateFriendRequest } from '../services/friends';
 
 const COLORS = {
   background: '#E8D8BE',
@@ -45,21 +36,6 @@ function getInitials(name: string): string {
     .join('');
 }
 
-// An older running backend returns an HTML 404 page for the new friend routes.
-async function readFriendResponse(response: Response) {
-  if (response.status === 404) {
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('application/json')) {
-      throw new Error('The running server does not have the Friends feature. Restart the backend, then tap Try again.');
-    }
-  }
-  try {
-    return await response.json();
-  } catch {
-    throw new Error('The server returned an unexpected response. Check that the app is connected to the Time Capsule backend.');
-  }
-}
-
 export default function FriendsListScreen({ navigation }: any) {
   const [people, setPeople] = useState<Person[]>([]);
   const [search, setSearch] = useState('');
@@ -73,31 +49,7 @@ export default function FriendsListScreen({ navigation }: any) {
     try {
       setError('');
 
-      // Use the same keychain service as login so the saved token can be found.
-      const token = await getAuthToken();
-
-      if (!token) {
-        throw new Error('Please log in again to view people.');
-      }
-
-      const response = await fetch(
-        `${API_BASE_URL}/api/friends/users`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/json',
-          },
-        },
-      );
-
-      const data = await readFriendResponse(response);
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Unable to load people.');
-      }
-
-      setPeople(Array.isArray(data.users) ? data.users : []);
+      setPeople(await getPeople());
     } catch (err) {
       setError(
         err instanceof Error
@@ -120,19 +72,30 @@ export default function FriendsListScreen({ navigation }: any) {
     loadPeople();
   }, [loadPeople]);
 
-  const filteredPeople = useMemo(() => {
-    const query = search.trim().toLowerCase();
 
-    if (!query) {
-      return people;
-    }
-
-    return people.filter(person =>
-      `${person.name} ${person.bio ?? ''}`
-        .toLowerCase()
-        .includes(query),
+  // Get friend requests from registered users
+  const incomingRequests = useMemo(() => {
+    return people.filter(
+      person => person.relationship === 'incoming',
     );
-  }, [people, search]);
+  }, [people]);
+
+  
+  // Filter the Discover People list based on the search
+    const filteredPeople = useMemo(() => {
+      const query = search.trim().toLowerCase();
+
+      return people.filter(person => {
+        // Incoming requests already appear in Friend Requests now 
+        if (person.relationship === 'incoming') {
+          return false;
+        }
+        return `${person.name} ${person.bio ?? ''}`
+          .toLowerCase()
+          .includes(query);
+      });
+    }, [people, search]);
+
 
   // Keep failed requests retryable and only update a row after the server confirms it.
   async function updateFriend(person: Person, action?: 'accept' | 'decline') {
@@ -141,23 +104,9 @@ export default function FriendsListScreen({ navigation }: any) {
     setBusyIds(ids => [...ids, person.id]);
     setError('');
     try {
-      const token = await getAuthToken();
-      if (!token) throw new Error('Please log in again to send friend requests.');
-      const response = await fetch(
-        API_BASE_URL + '/api/friends/requests/' + person.id,
-        {
-          method: action ? 'PATCH' : 'POST',
-          headers: {
-            Authorization: 'Bearer ' + token,
-            'Content-Type': 'application/json',
-          },
-          ...(action ? {body: JSON.stringify({action})} : {}),
-        },
-      );
-      const data = await readFriendResponse(response);
-      if (!response.ok) throw new Error(data.error || 'Unable to update friend request.');
+      const relationship = await updateFriendRequest(person.id, action);
       setPeople(current => current.map(user => user.id === person.id
-        ? {...user, relationship: data.relationship} : user));
+        ? {...user, relationship} : user));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update friend request.');
     } finally {
@@ -179,46 +128,71 @@ export default function FriendsListScreen({ navigation }: any) {
           {item.name}
         </Text>
 
-        <Text style={styles.personBio} numberOfLines={1}>
-          {item.bio?.trim() || 'A new face in Time Capsule'}
-        </Text>
       </View>
 
       {/* Request state comes from MySQL, so it survives refreshes and app restarts. */}
       <View style={styles.friendActions}>
-        {item.relationship === 'incoming' ? (
-          <>
-            <Text style={styles.personBio}>Wants to be friends</Text>
-            <TouchableOpacity
-              style={styles.requestButton}
-              accessibilityLabel={'Accept request from ' + item.name}
-              disabled={busyIds.includes(item.id)}
-              onPress={() => updateFriend(item, 'accept')}>
-              <Text style={styles.requestText}>Accept</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              accessibilityLabel={'Decline request from ' + item.name}
-              disabled={busyIds.includes(item.id)}
-              onPress={() => updateFriend(item, 'decline')}>
-              <Text style={styles.retryText}>Decline</Text>
-            </TouchableOpacity>
-          </>
-        ) : item.relationship === 'outgoing' || item.relationship === 'friends' ? (
-          <Text style={styles.personBio}>
-            {item.relationship === 'friends' ? 'Friends' : 'Request sent'}
-          </Text>
-        ) : (
-          <TouchableOpacity
-            style={styles.requestButton}
-            accessibilityLabel={'Send friend request to ' + item.name}
-            disabled={busyIds.includes(item.id)}
-            onPress={() => updateFriend(item)}>
-            <Text style={styles.requestText}>
-              {busyIds.includes(item.id) ? 'Sending...' : 'Add friend'}
-            </Text>
-          </TouchableOpacity>
-        )}
+        
+{item.relationship === 'incoming' ? (
+  <>
+    {/* Show that this person sent a request */}
+    <Text style={styles.requestStatus}>
+      Wants to be friends
+    </Text>
+
+    {/* Accept the incoming friend request */}
+    <TouchableOpacity
+      style={styles.requestButton}
+      accessibilityLabel={'Accept request from ' + item.name}
+      disabled={busyIds.includes(item.id)}
+      onPress={() => updateFriend(item, 'accept')}
+    >
+      <Text style={styles.requestText}>
+        Accept
+      </Text>
+    </TouchableOpacity>
+
+    {/* Decline the incoming friend request */}
+    <TouchableOpacity
+      style={styles.declineButton}
+      accessibilityLabel={'Decline request from ' + item.name}
+      disabled={busyIds.includes(item.id)}
+      onPress={() => updateFriend(item, 'decline')}
+    >
+      <Text style={styles.declineButtonText}>
+        Decline
+      </Text>
+    </TouchableOpacity>
+  </>
+    ) : item.relationship === 'outgoing' ||
+        item.relationship === 'friends' ? (
+      <Text style={styles.requestStatus}>
+        {item.relationship === 'friends'
+          ? 'Friends'
+          : 'Request sent'}
+      </Text>
+    ) : (
+      <TouchableOpacity
+        style={styles.requestButton}
+        accessibilityLabel={'Send friend request to ' + item.name}
+        disabled={busyIds.includes(item.id)}
+        onPress={() => updateFriend(item)}
+      >
+        <Text style={styles.requestText}>
+          {busyIds.includes(item.id) ? 'Sending...' : 'Add friend'}
+        </Text>
+      </TouchableOpacity>
+    )}
+
       </View>
+      <TouchableOpacity
+        style={styles.declineButton}
+        accessibilityRole="button"
+        accessibilityLabel={'View profile for ' + item.name}
+        onPress={() => navigation.navigate('MemberProfile', { person: item })}
+      >
+        <Text style={styles.declineButtonText}>View profile</Text>
+      </TouchableOpacity>
     </View>
   );
 
@@ -253,89 +227,114 @@ export default function FriendsListScreen({ navigation }: any) {
             </Text>
           </TouchableOpacity>
             <View style={styles.header}>
-              <Text style={styles.brand}>
-                TIME CAPSULE
-              </Text>
-
-              <Text style={styles.title}>
-                Your Circle
-              </Text>
+          <Text style={styles.title}>
+            Friends
+          </Text>
 
               <Text style={styles.subtitle}>
                 Good memories are better together.
               </Text>
             </View>
 
-            <View style={styles.heroCard}>
-              <View style={styles.heroTextArea}>
-                <Text style={styles.heroEyebrow}>
-                  THE PEOPLE BEHIND THE MEMORIES
-                </Text>
 
-                <Text style={styles.heroTitle}>
-                  Keep your people close.
-                </Text>
+{/* My Friends card - displays accepted friendships */}
+<View style={styles.myFriendsCard}>
 
-                <Text style={styles.heroDescription}>
-                  Discover familiar faces and new connections
-                  to share your favorite moments with.
+  <View style={styles.sectionHeading}>
+    <Text style={styles.sectionTitle}>My Friends</Text>
+
+    <Text style={styles.sectionMeta}>
+
+    {/* Show the correct singular or plural friend count */}
+    {people.filter(person => person.relationship === 'friends').length}{' '}
+    {people.filter(person => person.relationship === 'friends').length === 1
+      ? 'friend'
+      : 'friends'}
+    </Text>
+  </View>
+
+  {/* loading */}
+  {loading && (
+    <ActivityIndicator
+      color={COLORS.lavender}
+      style={styles.loadingIndicator}
+    />
+  )}
+
+  {/* Display accepted friends */}
+  {!loading && people.some(person => person.relationship === 'friends') && (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.circleScroll}
+    >
+      {people
+        .filter(person => person.relationship === 'friends')
+        .map(person => (
+          <TouchableOpacity
+            key={person.id}
+            style={styles.circlePerson}
+            accessibilityRole="button"
+            accessibilityLabel={'Open profile for ' + person.name}
+            onPress={() => navigation.navigate('MemberProfile', { person })}
+          >
+            <View style={styles.circleAvatarBorder}>
+              <View style={styles.circleAvatar}>
+                <Text style={styles.circleInitials}>
+                  {getInitials(person.name)}
                 </Text>
               </View>
-
-              <Text style={styles.heroDecoration}>
-                ✦
-              </Text>
             </View>
 
-            <View style={styles.sectionHeading}>
-              <Text style={styles.sectionTitle}>
-                Around the Circle
-              </Text>
-
-              <Text style={styles.sectionMeta}>
-                {people.length} people
-              </Text>
-            </View>
-
-            {loading && (
-  <ActivityIndicator
-    color={COLORS.lavender}
-    style={styles.loadingIndicator}
-  />
-)}
-
-{!loading && people.length > 0 && (
-  <ScrollView
-    horizontal
-    showsHorizontalScrollIndicator={false}
-    contentContainerStyle={styles.circleScroll}
-  >
-    {people.slice(0, 8).map(person => (
-      <View key={person.id} style={styles.circlePerson}>
-        <View style={styles.circleAvatarBorder}>
-          <View style={styles.circleAvatar}>
-            <Text style={styles.circleInitials}>
-              {getInitials(person.name)}
+            <Text style={styles.circleName} numberOfLines={1}>
+              {person.name.split(' ')[0]}
             </Text>
-          </View>
-        </View>
+          </TouchableOpacity>
+        ))}
+    </ScrollView>
+  )}
 
-        <Text
-          style={styles.circleName}
-          numberOfLines={1}
-        >
-          {person.name.split(' ')[0]}
+  
+  {/* no friends message */}
+  {!loading &&
+    !people.some(person => person.relationship === 'friends') && (
+      <Text style={styles.emptyCircleText}>
+        Find your first friend below! Your circle will grow
+        as you connect with people.
+      </Text>
+    )}
+
+
+</View>
+
+
+
+  {/* Display incoming friend requests when there are pending requests */}
+  {incomingRequests.length > 0 && (
+    <View style={styles.requestsSection}>
+
+      <View style={styles.requestsHeader}>
+        <Text style={styles.sectionTitle}>
+          Friend Requests
         </Text>
-      </View>
-    ))}
-  </ScrollView>
-)}
 
-{!loading && people.length === 0 && (
-  <Text style={styles.emptyCircleText}>
-    People will appear here as they join.
-  </Text>
-)}
+        <View style={styles.requestCountBadge}>
+          <Text style={styles.requestCountText}>
+            {incomingRequests.length}
+          </Text>
+        </View>
+      </View>
+
+      {/* Reuse the existing user cards with Accept and Decline buttons */}
+      {incomingRequests.map(person => (
+        <View key={person.id}>
+          {renderPerson({ item: person })}
+        </View>
+      ))}
+
+    </View>
+  )}
+
             <View style={styles.directoryHeading}>
               <Text style={styles.sectionTitle}>
                 Discover People
@@ -421,7 +420,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginLeft: 8,
     gap: 8,
-    maxWidth: 130,
+    maxWidth: 92,
+    marginRight: 8,
   },
   requestButton: {
     backgroundColor: COLORS.lavender,
@@ -665,13 +665,13 @@ const styles = StyleSheet.create({
   },
 
   personAvatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#735641',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 13,
+    marginRight: 8,
   },
 
   personInitials: {
@@ -691,10 +691,6 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
 
-  personBio: {
-    color: COLORS.muted,
-    fontSize: 12,
-  },
 
   personArrow: {
     width: 30,
@@ -765,4 +761,61 @@ backButtonText: {
   fontSize: 16,
   fontWeight: '700',
 },
+
+// Card displaying the user's accepted friends
+myFriendsCard: {
+  backgroundColor: '#F8F0E3',
+  borderWidth: 1,
+  borderColor: '#BFA88D',
+  borderRadius: 14,
+  padding: 20,
+  marginBottom: 28,
+  elevation: 2,
+},
+requestsSection: {
+  marginBottom: 24,
+},
+requestsHeader: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: 14,
+},
+requestCountBadge: {
+  backgroundColor: '#735641',
+  borderRadius: 20,
+  minWidth: 28,
+  height: 28,
+  paddingHorizontal: 8,
+  justifyContent: 'center',
+  alignItems: 'center',
+},
+requestCountText: {
+  color: '#FFFFFF',
+  fontSize: 12,
+  fontWeight: '800',
+},
+requestStatus: {
+  color: '#806A58',
+  fontSize: 12,
+  fontWeight: '600',
+  textAlign: 'center',
+},
+declineButton: {
+  backgroundColor: '#F8F0E3',
+  borderWidth: 1,
+  borderColor: '#BFA88D',
+  borderRadius: 8,
+  paddingHorizontal: 12,
+  paddingVertical: 9,
+  alignItems: 'center',
+  minWidth: 78,
+},
+declineButtonText: {
+  color: '#735641',
+  fontSize: 12,
+  fontWeight: '700',
+},
+
+
 });

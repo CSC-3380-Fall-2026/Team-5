@@ -130,6 +130,8 @@ export async function resetPassword(
     throw new Error(data.error || 'Unable to reset password.');
   }
 
+  return data;
+}
 
 export async function updateMemory(
   capsuleId: string,

@@ -15,7 +15,7 @@ Time Capsule is a mobile application that allows users to preserve memories by c
 
 Users can create an account, log in, create a time capsule, select an unlock date, and invite other registered users to join. Members of a capsule can contribute written messages and photos while the capsule is locked. The contents remain hidden until the selected unlock date, when members can revisit their shared memories.
 
-The application also includes a searchable friends directory, friend requests, direct messaging, in-app notifications. After a capsule is unlocked, users will be able tp view their memorie son a memory map and add photos to the provided video templetes for viewing. Notifications alert users when they are added to a capsule or when another member contributes a memory, without revealing locked content.
+The application also includes a searchable friends directory, friend requests, direct messaging, in-app notifications. After a capsule is unlocked, users will be able to view their memories on a memory map and add photos to the provided video templates for viewing. Notifications alert users when they are added to a capsule or when another member contributes a memory, without revealing locked content.
 
 Time Capsule uses a full-stack architecture consisting of:
 
@@ -116,6 +116,28 @@ All required programs have free versions available. You do not need to purchase 
 
    If you see an error saying a command is not recognized, close PowerShell, reopen it, and try again.
 
+
+   **Troubleshooting: PowerShell Script Execution Error**
+
+   When using npm in PowerShell, you may receive an error stating that `npm.ps1` cannot be loaded because running scripts is disabled on your system.
+
+   If this happens, enter the following command in the PowerShell terminal:
+   - Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+   If PowerShell asks for confirmation, review the prompt and approve the change if you trust the scripts being used.
+
+   This temporarily changes the script execution policy for the current PowerShell session, allowing npm commands to run.
+
+   After entering the command, try running:
+   - npm -v
+
+   If a version number appears, npm is working correctly.
+
+   **Important:** This setting only applies to the current PowerShell session. It does not permanently change your computer's execution policy. You may need to repeat it when opening a new PowerShell terminal.
+
+   Only use this workaround if you encounter the script execution error. An alternative is to run `npm.cmd` instead of `npm`, which does not require changing PowerShell's execution policy.
+
+
 2. **Install MySQL Server**
 
    MySQL is the database used by Time Capsule. It stores account information, passwords (as secure hashes), capsules, memories, friend requests, direct messages, and notifications.
@@ -152,7 +174,7 @@ All required programs have free versions available. You do not need to purchase 
    - On the MySQL Workbench home screen, find **MySQL Connections**.
    - Click the **+** symbol to create a new connection.
    - Enter `Time Capsule Local` as the Connection Name.
-   - Set the connection method to **Standard (TCP/IP)**.
+   - Set the connection method to **mysql**.
    - Set **Hostname** to `127.0.0.1`.
    - Set **Port** to `3306`.
    - Set **Username** to `root`.
@@ -253,6 +275,56 @@ All required programs have free versions available. You do not need to purchase 
    - Close and reopen PowerShell.
 
    Run the verification commands again to confirm the environment variable is configured correctly.
+
+
+
+**Troubleshooting: Configure Java and Android SDK Environment Variables**
+
+If the Android application fails to build because Java or the Android SDK cannot be found, you may need to configure the environment variables manually.
+
+Environment variables tell Windows where important development tools are installed.
+
+The following commands configure Java and Android SDK paths for the current PowerShell terminal session.
+
+1. Open Visual Studio Code.
+2. Click **Terminal > New Terminal**.
+3. Make sure the terminal is using PowerShell.
+4. Copy and paste the following commands, one at a time:
+
+```copy and paste below
+$env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
+$env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
+$env:ANDROID_SDK_ROOT=$env:ANDROID_HOME
+$env:Path="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\emulator;$env:Path"
+```
+
+These commands perform the following tasks:
+
+- `JAVA_HOME` tells the Android build system where to find Java. This example uses the Java Runtime included with Android Studio.
+- `ANDROID_HOME` identifies the folder containing the Android SDK.
+- `ANDROID_SDK_ROOT` provides the same Android SDK location for tools that still use this variable.
+- `Path` tells PowerShell where to find Java, Android Debug Bridge (ADB), and the Android emulator.
+
+**Important:** These paths assume Android Studio was installed in its default location. If Android Studio or the Android SDK was installed somewhere else, replace the paths with the correct installation locations.
+
+After entering the commands, verify the configuration:
+
+```copy and paste below
+java -version
+echo $env:JAVA_HOME
+echo $env:ANDROID_HOME
+adb version
+```
+
+Each command should display information rather than an error.
+
+If Java or ADB is still not recognized, double-check the installation paths and confirm that the required SDK components are installed in Android Studio.
+
+**Note:** These environment variable changes are temporary. They only apply to the PowerShell session in which the commands were entered.
+
+If you open a new terminal or restart VS Code, you may need to enter them again.
+
+Run these commands in the terminal you will use to build the Android application, before running `npm run android`.
 
 6. **Install Git**
 
@@ -519,6 +591,7 @@ The backend uses several external JavaScript libraries, including Express for th
 These libraries are listed in the backend's `package.json` file.
 
 To install them, enter:
+- Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 - npm install
 
 Press Enter.
@@ -581,7 +654,7 @@ To generate a random secret, open a separate PowerShell terminal and enter:
 
 Copy the long string printed in the terminal.
 
-Return to your `.env` file and add a new line:
+Return to your `.env` file and add a new line at the bottom of the file:
 
 ```copy below
 JWT_SECRET=PASTE_YOUR_GENERATED_SECRET_HERE
@@ -806,6 +879,7 @@ You do not need to download each library manually.
 The project's `package.json` file lists the libraries required by the application.
 
 In the terminal, enter:
+- Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 - npm install
 
 Press Enter.
@@ -823,6 +897,13 @@ If npm displays a message about vulnerabilities or available updates, do not aut
 If the installation fails, read the error message and confirm that Node.js and npm are installed correctly.
 
 **Step 4: Verify the Android SDK installation**
+
+Set Andriod Enviroment: 
+Open a New terminal and end: 
+- $env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
+- $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
+- $env:ANDROID_SDK_ROOT=$env:ANDROID_HOME
+- $env:Path="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\emulator;$env:Path"
 
 React Native needs access to the Android SDK to build the application.
 
@@ -918,13 +999,14 @@ React Native uses a development server called Metro.
 
 Metro processes the application's JavaScript and TypeScript code and provides it to the Android application while it is running.
 
-Return to the terminal inside:
+Open a new terminal inside:
 
 ```text
 frontend/TimeCapsuleApp
 ```
 
 Enter:
+- Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 - npm start
 
 Press Enter.
@@ -996,7 +1078,7 @@ You should already have two terminal windows running. Leave both terminals open 
 
 **OPTION 1: RUN USING A PHYSICAL ANDROID PHONE (RECOMMENDED)**
 
-Skip to Andriod Studio Emulator if you do not have a physical phone available (line 1243)
+Skip to Andriod Studio Emulator if you do not have a physical phone available (line 1345)
 
 This option allows Time Capsule to run on a real Android phone rather than a simulated device.
 
@@ -1297,15 +1379,11 @@ Otherwise:
 1. Open **Device Manager**.
 2. Click the **+** button or **Create Virtual Device**.
 3. Select **Phone** as the device category.
-4. Choose a Pixel phone model, such as a compatible Pixel model provided by Android Studio.
+4. Choose a Pixel 7 phone model
 5. Click **Next**.
-6. You will be asked to choose a system image, which determines the Android version running on the emulator.
-7. Select an Android system image compatible with the project's Android build settings.
-8. If the image has not been installed, click the download icon next to it.
-9. Accept the license agreement and allow Android Studio to download the system image.
-10. After the download finishes, select the image and click **Next**.
-11. Keep the default emulator configuration unless your computer requires different settings.
-12. Click **Finish**.
+6. Set the API to 'API 37.0 "VanillaIceCream"; Android 15.0'
+7. Click **Finish**.
+8. Allow system to download
 
 Your new emulator should now appear in Device Manager.
 
@@ -1328,7 +1406,10 @@ Return to Visual Studio Code.
 Open a new PowerShell terminal using **Terminal > New Terminal**.
 
 Enter:
-- adb devices
+$env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
+$env:ANDROID_SDK_ROOT=$env:ANDROID_HOME
+$env:Path="$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\emulator;$env:Path"
+adb devices
 
 Press Enter.
 
@@ -1401,9 +1482,15 @@ If you are unsure where the terminal is located, you can use the following comma
 - pwd
 
 Once you are inside `frontend/TimeCapsuleApp`, enter:
-- npm run android
+- $env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
+- $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
+- $env:ANDROID_SDK_ROOT=$env:ANDROID_HOME
+- $env:Path="$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:ANDROID_HOME\emulator;- - $env:Path"
+- npm.cmd run android
 
 Press Enter.
+
+If asked to run on different port, select 'No'
 
 React Native will start the Android build process using Gradle.
 

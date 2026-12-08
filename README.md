@@ -35,7 +35,7 @@ The application can be built and run from source code using Android Studio. This
 ## Important Links
 
 - **GitHub Repository:** https://github.com/CSC-3380-Fall-2026/Team-5
-
+- **kanban Board:** https://docs.google.com/spreadsheets/d/1v80CYwCRHeV64cdP_TU2b5oAUFArYgjBOPEQhBGOrk0/edit?gid=1331035372#gid=1331035372
 - **Designs:** [Insert Design Link]
 - **Style Guide(s):** [Insert Style Guide Link]
 
@@ -635,6 +635,7 @@ DB_PORT=3306
 DB_USER=root
 DB_PASSWORD=YOUR_MYSQL_PASSWORD
 DB_NAME=time_capsule_dev
+ENABLE_DEV_PASSWORD_RESET=true
 ```
 
 You must replace `YOUR_MYSQL_PASSWORD` with the actual password you created when installing MySQL Server.

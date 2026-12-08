@@ -70,12 +70,13 @@ const time = (value: string) =>
     minute: '2-digit',
   });
 
-export default function DMScreen({ navigation }: any) {
+export default function DMScreen({ navigation, route }: any) {
+  const recipient: Person | undefined = route?.params?.recipient;
   const focused = useIsFocused();
   const [inbox, setInbox] = useState<Person[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<Person | null>(null);
+  const [selected, setSelected] = useState<Person | null>(recipient ?? null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [userId, setUserId] = useState('');
   const [draft, setDraft] = useState('');
@@ -85,20 +86,24 @@ export default function DMScreen({ navigation }: any) {
   const [error, setError] = useState('');
   const [directoryError, setDirectoryError] = useState('');
   const [searchLoading, setSearchLoading] = useState(false);
-  const selectedId = useRef<string | null>(null);
+  const selectedId = useRef<string | null>(recipient?.id ?? null);
   const sendingRef = useRef(false);
   const historyVersion = useRef(0);
   const search = query.trim().toLocaleLowerCase();
   const searching = Boolean(search);
 
+  const loadUserId = useCallback(async () => {
+    const profile = await request('/api/users/me');
+    setUserId(String(profile.user.id));
+  }, []);
+
   const loadInbox = useCallback(async () => {
-    const [profile, data] = await Promise.all([
-      request('/api/users/me'),
+    const [, data] = await Promise.all([
+      loadUserId(),
       request('/api/dms'),
     ]);
-    setUserId(String(profile.user.id));
     setInbox(data.conversations);
-  }, []);
+  }, [loadUserId]);
 
   // Load messages for the currently selected conversation
   const loadMessages = useCallback(async (id: string) => {
@@ -135,7 +140,11 @@ export default function DMScreen({ navigation }: any) {
       const id = selectedId.current;
       try {
         if (id) {
-          await loadMessages(id);
+          if (initial && recipient) {
+            await Promise.all([loadUserId(), loadMessages(id)]);
+          } else {
+            await loadMessages(id);
+          }
         } else {
           await loadInbox();
         }
@@ -161,7 +170,7 @@ export default function DMScreen({ navigation }: any) {
       active = false;
       clearInterval(interval);
     };
-  }, [focused, loadInbox, loadMessages]);
+  }, [focused, loadInbox, loadMessages, loadUserId, recipient]);
 
   useEffect(() => {
     if (!searching || selected) {
@@ -192,6 +201,10 @@ export default function DMScreen({ navigation }: any) {
   }, [searching, selected]);
 
   const back = useCallback(() => {
+    if (recipient) {
+      navigation.goBack();
+      return;
+    }
     if (selectedId.current) {
       selectedId.current = null;
       setSelected(null);
@@ -203,7 +216,7 @@ export default function DMScreen({ navigation }: any) {
     } else {
       navigation.navigate('Home');
     }
-  }, [loadInbox, navigation]);
+  }, [loadInbox, navigation, recipient]);
   useEffect(() => {
     if (!focused) {
       return;
@@ -238,7 +251,10 @@ export default function DMScreen({ navigation }: any) {
     setRefreshing(true);
     try {
       if (selectedId.current) {
-        await loadMessages(selectedId.current);
+        await Promise.all([
+          loadMessages(selectedId.current),
+          !userId && loadUserId(),
+        ]);
       } else {
         await loadInbox();
       }
@@ -310,7 +326,7 @@ export default function DMScreen({ navigation }: any) {
   {/* Back button matching the other screens */}
   <TouchableOpacity
     onPress={back}
-    accessibilityLabel={selected ? 'Back to inbox' : 'Back to home'}
+    accessibilityLabel={recipient ? 'Back to profile' : selected ? 'Back to inbox' : 'Back to home'}
     style={styles.back}
   >
     <Text style={styles.backText}>← Back</Text>
@@ -318,12 +334,26 @@ export default function DMScreen({ navigation }: any) {
 
   {/* Messages title and refresh button */}
   <View style={styles.titleRow}>
-    {/* Show Messages or the selected conversation name */}
-    <View style={styles.heading}>
-      <Text numberOfLines={1} style={styles.title}>
-        {selected ? selected.name : 'Messages'}
-      </Text>
-    </View>
+    {selected ? (
+      <TouchableOpacity
+        style={styles.chatProfile}
+        accessibilityRole="button"
+        accessibilityLabel={`View profile for ${selected.name}`}
+        onPress={() => navigation.push('MemberProfile', { conversationMemberId: selected.id })}
+      >
+        <View style={styles.chatAvatar}>
+          <Text style={styles.chatInitial}>{selected.name.trim().charAt(0).toUpperCase()}</Text>
+        </View>
+        <View style={styles.heading}>
+          <Text numberOfLines={1} style={styles.chatName}>{selected.name}</Text>
+          <Text style={styles.profileLink}>View profile ›</Text>
+        </View>
+      </TouchableOpacity>
+    ) : (
+      <View style={styles.heading}>
+        <Text style={styles.title}>Messages</Text>
+      </View>
+    )}
 
     {/* Refresh the inbox or selected conversation */}
     <TouchableOpacity
@@ -548,11 +578,25 @@ titleRow: {
   justifyContent: 'space-between',
 },
 
-heading: {
-  flex: 1,
-},
-
-
+  heading: { flex: 1 },
+  chatProfile: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 4,
+  },
+  chatAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#735641',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chatInitial: { fontSize: 19, fontWeight: '800', color: '#FFF5E8' },
+  chatName: { fontSize: 20, fontWeight: '800', color: '#50382B' },
+  profileLink: { fontSize: 13, fontWeight: '600', color: '#735641', marginTop: 2 },
   title: { fontSize: 27, fontWeight: '800', color: '#50382B' },
   refresh: { padding: 10 },
   refreshText: { fontSize: 26, color: '#735641' },

@@ -25,6 +25,7 @@ type Person = {
   profile_picture: string | null;
   relationship: 'none' | 'incoming' | 'outgoing' | 'friends';
 };
+import { getPeople, Person, updateFriendRequest } from '../services/friends';
 
 const COLORS = {
   background: '#E8D8BE',
@@ -47,21 +48,6 @@ function getInitials(name: string): string {
     .join('');
 }
 
-// An older running backend returns an HTML 404 page for the new friend routes.
-async function readFriendResponse(response: Response) {
-  if (response.status === 404) {
-    const contentType = response.headers.get('content-type') || '';
-    if (!contentType.includes('application/json')) {
-      throw new Error('The running server does not have the Friends feature. Restart the backend, then tap Try again.');
-    }
-  }
-  try {
-    return await response.json();
-  } catch {
-    throw new Error('The server returned an unexpected response. Check that the app is connected to the Time Capsule backend.');
-  }
-}
-
 export default function FriendsListScreen({ navigation }: any) {
   const [people, setPeople] = useState<Person[]>([]);
   const [search, setSearch] = useState('');
@@ -75,31 +61,7 @@ export default function FriendsListScreen({ navigation }: any) {
     try {
       setError('');
 
-      // Use the same keychain service as login so the saved token can be found.
-      const token = await getAuthToken();
-
-      if (!token) {
-        throw new Error('Please log in again to view people.');
-      }
-
-      const response = await fetch(
-        `${API_BASE_URL}/api/friends/users`,
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/json',
-          },
-        },
-      );
-
-      const data = await readFriendResponse(response);
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Unable to load people.');
-      }
-
-      setPeople(Array.isArray(data.users) ? data.users : []);
+      setPeople(await getPeople());
     } catch (err) {
       setError(
         err instanceof Error
@@ -154,23 +116,9 @@ export default function FriendsListScreen({ navigation }: any) {
     setBusyIds(ids => [...ids, person.id]);
     setError('');
     try {
-      const token = await getAuthToken();
-      if (!token) throw new Error('Please log in again to send friend requests.');
-      const response = await fetch(
-        API_BASE_URL + '/api/friends/requests/' + person.id,
-        {
-          method: action ? 'PATCH' : 'POST',
-          headers: {
-            Authorization: 'Bearer ' + token,
-            'Content-Type': 'application/json',
-          },
-          ...(action ? {body: JSON.stringify({action})} : {}),
-        },
-      );
-      const data = await readFriendResponse(response);
-      if (!response.ok) throw new Error(data.error || 'Unable to update friend request.');
+      const relationship = await updateFriendRequest(person.id, action);
       setPeople(current => current.map(user => user.id === person.id
-        ? {...user, relationship: data.relationship} : user));
+        ? {...user, relationship} : user));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update friend request.');
     } finally {
@@ -257,6 +205,14 @@ export default function FriendsListScreen({ navigation }: any) {
     )}
 
       </View>
+      <TouchableOpacity
+        style={styles.declineButton}
+        accessibilityRole="button"
+        accessibilityLabel={'View profile for ' + item.name}
+        onPress={() => navigation.navigate('MemberProfile', { person: item })}
+      >
+        <Text style={styles.declineButtonText}>View profile</Text>
+      </TouchableOpacity>
     </View>
   );
 
@@ -335,7 +291,13 @@ export default function FriendsListScreen({ navigation }: any) {
       {people
         .filter(person => person.relationship === 'friends')
         .map(person => (
-          <View key={person.id} style={styles.circlePerson}>
+          <TouchableOpacity
+            key={person.id}
+            style={styles.circlePerson}
+            accessibilityRole="button"
+            accessibilityLabel={'Open profile for ' + person.name}
+            onPress={() => navigation.navigate('MemberProfile', { person })}
+          >
             <View style={styles.circleAvatarBorder}>
               <View style={styles.circleAvatar}>
                 {person.profile_picture ? (
@@ -355,7 +317,7 @@ export default function FriendsListScreen({ navigation }: any) {
             <Text style={styles.circleName} numberOfLines={1}>
               {person.name.split(' ')[0]}
             </Text>
-          </View>
+          </TouchableOpacity>
         ))}
     </ScrollView>
   )}
@@ -486,7 +448,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginLeft: 8,
     gap: 8,
-    maxWidth: 130,
+    maxWidth: 92,
+    marginRight: 8,
   },
   requestButton: {
     backgroundColor: COLORS.lavender,
@@ -731,9 +694,9 @@ const styles = StyleSheet.create({
   },
 
   personAvatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#735641',
     justifyContent: 'center',
     alignItems: 'center',
@@ -744,6 +707,7 @@ const styles = StyleSheet.create({
   avatarPhoto: {
   width: '100%',
   height: '100%',
+    marginRight: 8,
   },
 
   personInitials: {

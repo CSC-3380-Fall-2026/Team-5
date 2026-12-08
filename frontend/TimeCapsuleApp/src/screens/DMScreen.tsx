@@ -26,6 +26,8 @@ type Person = {
   lastMessage?: string | null;
   lastSenderId?: string | null;
   lastMessageAt?: string | null;
+  unreadCount?: number;
+
 };
 type Message = {
   id: string;
@@ -247,6 +249,37 @@ export default function DMScreen({ navigation, route }: any) {
       }
     }
   };
+
+  // Track when all messages are being marked as read
+  const [markingAllRead, setMarkingAllRead] = useState(false);
+
+  // Mark all received messages as read
+  const markAllAsRead = async () => {
+    if (markingAllRead) return;
+
+    setMarkingAllRead(true);
+    setError('');
+
+    try {
+      // Update the database
+      await request('/api/dms/read-all', {
+        method: 'PATCH',
+      });
+
+      // Remove unread indicators from all conversations
+      setInbox(current =>
+        current.map(person => ({
+          ...person,
+          unreadCount: 0,
+        })),
+      );
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setMarkingAllRead(false);
+    }
+  };
+
   const refresh = async () => {
     setRefreshing(true);
     try {
@@ -392,9 +425,26 @@ export default function DMScreen({ navigation, route }: any) {
                 </TouchableOpacity>
               )}
             </View>
-            <Text style={styles.section}>
-              {search ? 'PEOPLE' : 'YOUR CONVERSATIONS'}
-            </Text>
+            
+    <View style={styles.sectionRow}>
+      <Text style={styles.section}>
+        {search ? 'PEOPLE' : 'YOUR CONVERSATIONS'}
+      </Text>
+
+  {!search && inbox.some(person => (person.unreadCount ?? 0) > 0) && (
+    <TouchableOpacity
+      onPress={markAllAsRead}
+      disabled={markingAllRead}
+      accessibilityRole="button"
+      accessibilityLabel="Mark all messages as read"
+    >
+      <Text style={styles.markAllText}>
+        Mark All Read
+      </Text>
+    </TouchableOpacity>
+  )}
+</View>
+
           </>
         )}
         {!!(error || (!selected && search && directoryError)) && (
@@ -489,14 +539,30 @@ export default function DMScreen({ navigation, route }: any) {
                 </View>
                 <View style={styles.personInfo}>
                   <View style={styles.nameRow}>
-                    <Text numberOfLines={1} style={styles.name}>
-                      {item.name}
-                    </Text>
-                    {item.isFriend && (
-                      <Text style={styles.friendBadge}>Friend</Text>
-                    )}
+                    
+              <Text numberOfLines={1} style={styles.name}>
+                {item.name}
+              </Text>
+
+              {item.isFriend && (
+                <Text style={styles.friendBadge}>Friend</Text>
+              )}
+
+              {/* Show NEW when this conversation has unread messages */}
+              {(item.unreadCount ?? 0) > 0 && (
+                <View style={styles.newBadge}>
+                  <Text style={styles.newBadgeText}>NEW</Text>
+                </View>
+              )}
+
                   </View>
-                  <Text numberOfLines={1} style={styles.preview}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.preview,
+                      (item.unreadCount ?? 0) > 0 && styles.unreadPreview,
+                    ]}
+                  >
                     {item.lastMessage
                       ? `${item.lastSenderId === userId ? 'You: ' : ''}${
                           item.lastMessage
@@ -504,6 +570,8 @@ export default function DMScreen({ navigation, route }: any) {
                       : `Say hi to ${item.name}`}
                   </Text>
                 </View>
+                
+              <View style={styles.timeColumn}>
                 <Text style={styles.rowTime}>
                   {item.lastMessageAt
                     ? new Date(item.lastMessageAt).toLocaleDateString([], {
@@ -512,6 +580,12 @@ export default function DMScreen({ navigation, route }: any) {
                       })
                     : '›'}
                 </Text>
+
+                {(item.unreadCount ?? 0) > 0 && (
+                  <View style={styles.unreadDot} />
+                )}
+              </View>
+
               </TouchableOpacity>
             )}
           />
@@ -742,4 +816,50 @@ titleRow: {
   errorText: { color: '#A33A32', fontSize: 13 },
   retry: { color: '#735641', fontWeight: '700', marginTop: 8 },
   loader: { flex: 1 },
+  sectionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingRight: 24,
+  },
+  markAllText: {
+    color: '#735641',
+    fontSize: 12,
+    fontWeight: '800',
+    textDecorationLine: 'underline',
+    marginTop: 14,
+    marginBottom: 12,
+  },
+
+  newBadge: {
+    backgroundColor: '#735641',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 7,
+  },
+
+  newBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+
+  unreadPreview: {
+    fontWeight: '800',
+    color: '#50382B',
+  },
+
+  timeColumn: {
+    alignItems: 'flex-end',
+    marginLeft: 12,
+    gap: 8,
+  },
+
+  unreadDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: '#735641',
+  },
+
 });

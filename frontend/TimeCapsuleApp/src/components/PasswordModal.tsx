@@ -64,76 +64,78 @@ export default function PasswordModal({
     );
 }
 
+
 const styles = StyleSheet.create({
-    overlay: {
+  overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
-    },
+  },
 
-    card: {
+  card: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: '#B89A82',
+    backgroundColor: '#F8F0E3',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#D8B4B6',
+    borderColor: '#BFA88D',
     padding: 26,
     elevation: 8,
-    },
+  },
 
-    title: {
-    color: '#3D2B23',
+  title: {
+    color: '#50382B',
     fontSize: 24,
     fontWeight: '800',
     textAlign: 'center',
     marginBottom: 16,
-    },
+  },
 
-    message: {
-    color: '#50382B',
+  message: {
+    color: '#806A58',
     fontSize: 15,
     lineHeight: 22,
     textAlign: 'center',
     marginBottom: 18,
-    },
+  },
 
-    codeContainer: {
-    backgroundColor: '#EADAC5',
+  codeContainer: {
+    backgroundColor: '#E8D8BE',
     borderRadius: 10,
     padding: 18,
     marginBottom: 14,
-    },
+  },
 
-    code: {
+  code: {
     color: '#50382B',
     fontSize: 32,
     fontWeight: '800',
     letterSpacing: 6,
     textAlign: 'center',
-    },
+  },
 
-    expiration: {
-    color: '#50382B',
+  expiration: {
+    color: '#806A58',
     fontSize: 12,
     textAlign: 'center',
     marginBottom: 18,
-    },
+  },
 
-    button: {
-    backgroundColor: '#D8B4B6',
+  button: {
+    backgroundColor: '#735641',
     borderRadius: 8,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,
-    },
+  },
 
-    buttonText: {
-    color: '#3D2B23',
+  buttonText: {
+    color: '#FFFFFF',
     fontWeight: '800',
     fontSize: 14,
     letterSpacing: 1,
-    },
+  },
 });
+

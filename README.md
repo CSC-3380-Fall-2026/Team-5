@@ -635,6 +635,7 @@ DB_PORT=3306
 DB_USER=root
 DB_PASSWORD=YOUR_MYSQL_PASSWORD
 DB_NAME=time_capsule_dev
+ENABLE_DEV_PASSWORD_RESET=true
 ```
 
 You must replace `YOUR_MYSQL_PASSWORD` with the actual password you created when installing MySQL Server.

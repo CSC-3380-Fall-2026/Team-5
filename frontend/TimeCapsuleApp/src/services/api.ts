@@ -133,7 +133,6 @@ export async function resetPassword(
   return data;
 }
 
-
 export async function updateMemory(
   capsuleId: string,
   memoryId: string,

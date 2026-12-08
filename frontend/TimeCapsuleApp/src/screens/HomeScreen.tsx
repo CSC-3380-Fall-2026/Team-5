@@ -3,7 +3,7 @@ import React, { useCallback, useState  } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {ScrollView,Text,StyleSheet,View,TouchableOpacity,Image,} from 'react-native';
-import {MapPin,Users,MessageCircle,Clapperboard,CircleUserRound,Bell,} from 'lucide-react-native';
+import {MapPin,Users,MessageCircle,Clapperboard,CircleUserRound,Bell,CalendarDays,} from 'lucide-react-native';
 import CapsuleCard from '../components/CapsuleCard';
 import { useCapsules } from '../context/CapsuleContext';
 import DataState from '../components/DataState';
@@ -277,6 +277,20 @@ useFocusEffect(
           )}
         </TouchableOpacity>
 
+          
+      {/* Calendar shortcut next to notification bell */}
+      <TouchableOpacity
+        style={styles.calendarButton}
+        onPress={() => navigation.navigate('Calendar')}
+        accessibilityRole="button"
+        accessibilityLabel="Open memory calendar"
+      >
+        <CalendarDays
+          size={25}
+          color="#735641"
+          strokeWidth={2}
+        />
+      </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.profileButton}
@@ -303,6 +317,8 @@ useFocusEffect(
         <Text style={styles.subtitle}>
           Your memories, all in one place.
         </Text>
+
+
 
         {/* Featured card for the app's main feature */}
         <TouchableOpacity
@@ -707,6 +723,22 @@ notificationBadgeText: {
   fontSize: 10,
   fontWeight: '800',
 },
+
+calendarButton: {
+  position: 'absolute',
+  left: 50,
+  top: 12,
+  width: 42,
+  height: 42,
+  backgroundColor: '#F8F0E3',
+  borderWidth: 1,
+  borderColor: '#BFA88D',
+  borderRadius: 21,
+  justifyContent: 'center',
+  alignItems: 'center',
+  zIndex: 2,
+},
+
 });
 
 export default HomeScreen;

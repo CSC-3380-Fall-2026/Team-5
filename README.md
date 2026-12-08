@@ -35,7 +35,7 @@ The application can be built and run from source code using Android Studio. This
 ## Important Links
 
 - **GitHub Repository:** https://github.com/CSC-3380-Fall-2026/Team-5
-
+- **kanban Board:** https://docs.google.com/spreadsheets/d/1v80CYwCRHeV64cdP_TU2b5oAUFArYgjBOPEQhBGOrk0/edit?gid=1331035372#gid=1331035372
 - **Designs:** [Insert Design Link]
 - **Style Guide(s):** [Insert Style Guide Link]
 

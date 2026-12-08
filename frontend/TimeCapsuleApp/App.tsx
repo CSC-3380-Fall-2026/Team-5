@@ -8,6 +8,7 @@ import MyCapsulesScreen from './src/screens/MyCapsulesScreen';
 import ProfileScreen, { MemberProfileScreen } from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import MemoryMapScreen from './src/screens/MemoryMapScreen';
+import CalendarScreen from './src/screens/CalendarScreen';
 import VideoTemplatesScreen from './src/screens/VideoTemplatesScreen';
 import DMScreen from './src/screens/DMScreen';
 import { CapsuleProvider } from './src/context/CapsuleContext';
@@ -42,6 +43,7 @@ function App() {
         <Stack.Screen name="MemberProfile" component={MemberProfileScreen} options={{ headerShown: false }} />
         <Stack.Screen name="Settings" component={SettingsScreen} options={{ headerShown: false }}/> 
         <Stack.Screen name="MemoryMap" component={MemoryMapScreen} options={{ headerShown: false }}/>
+        <Stack.Screen name="Calendar" component={CalendarScreen} options={{ headerShown: false }}/>
         <Stack.Screen name="VideoTemplates" component={VideoTemplatesScreen} options={{ headerShown: false }}/>
         <Stack.Screen name="DMs" component={DMScreen} options={{ headerShown: false }} />
     </Stack.Navigator>
